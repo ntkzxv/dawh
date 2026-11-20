@@ -10,7 +10,7 @@ vi.mock("@/lib/core/db/transaction", () => ({
 vi.mock("@/lib/warehouse/ledger", () => ({ postInventoryLine: vi.fn() }));
 vi.mock("@/lib/warehouse/stock-documents", () => ({ issueSerials: vi.fn(), reverseDocumentInTx: vi.fn() }));
 
-import { allocateFifo, getReceipt, recordInstallmentPayment, unallocateTail, voidInstallmentPayment, type Slot } from "./payments";
+import { allocateFifo, getReceipt, recordInstallmentPayment, unallocateTail, voidInstallmentPayment, type Slot } from "@/lib/sales/payments";
 
 const actorOf = (role: Actor["role"]): Actor => ({
   id: 1, authUserId: "u1", role, branchIds: [7], name: "T", email: "t@example.test", image: null,

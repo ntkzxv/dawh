@@ -20,18 +20,20 @@ function searchText(search: URLSearchParams) {
 export async function arOverview(actor: Actor) {
   requireRole(actor, salesRoles);
   const result = await timedPoolQuery(
-    `WITH s AS (SELECT id,sale_type,customer_id,closed_at FROM app.sales WHERE cancelled_at IS NULL AND ($1::boolean OR branch_id=ANY($2::integer[]))),
-    i AS (SELECT i.amount,i.paid_amount,i.due_on FROM app.sale_installments i JOIN s ON s.id=i.sale_id)
-    SELECT
-      (SELECT count(*)::int FROM s WHERE sale_type='INSTALLMENT' AND closed_at IS NULL) AS open_contracts,
-      (SELECT COALESCE(SUM(amount-paid_amount),0) FROM i) AS outstanding,
-      (SELECT count(*)::int FROM i WHERE due_on < $3::date AND paid_amount < amount) AS overdue_count,
-      (SELECT COALESCE(SUM(amount-paid_amount),0) FROM i WHERE due_on < $3::date AND paid_amount < amount) AS overdue_amount,
-      (SELECT count(DISTINCT customer_id)::int FROM s) AS customers,
+    `SELECT a.open_contracts,b.outstanding,b.overdue_count,b.overdue_amount,a.customers,
       (SELECT COALESCE(json_agg(t),'[]'::json) FROM (
-        SELECT p.id,p.record_no,p.kind,p.amount,p.paid_on,s.id AS sale_id,sa.record_no AS sale_record_no,c.full_name AS customer_name
-        FROM app.sale_payments p JOIN s ON s.id=p.sale_id JOIN app.sales sa ON sa.id=p.sale_id JOIN app.customers c ON c.id=s.customer_id
-        WHERE p.voided_at IS NULL ORDER BY p.id DESC LIMIT 5) t) AS recent_payments`,
+        SELECT p.id,p.record_no,p.kind,p.amount,p.paid_on,s.id AS sale_id,s.record_no AS sale_record_no,c.full_name AS customer_name
+        FROM app.sale_payments p JOIN app.sales s ON s.id=p.sale_id JOIN app.customers c ON c.id=s.customer_id
+        WHERE p.voided_at IS NULL AND s.cancelled_at IS NULL AND ($1::boolean OR s.branch_id=ANY($2::integer[]))
+        ORDER BY p.id DESC LIMIT 5) t) AS recent_payments
+    FROM (SELECT count(*) FILTER (WHERE sale_type='INSTALLMENT' AND closed_at IS NULL)::int AS open_contracts,
+        count(DISTINCT customer_id)::int AS customers
+      FROM app.sales WHERE cancelled_at IS NULL AND ($1::boolean OR branch_id=ANY($2::integer[]))) a,
+    (SELECT COALESCE(SUM(i.amount-i.paid_amount),0) AS outstanding,
+        count(*) FILTER (WHERE i.due_on < $3::date AND i.paid_amount < i.amount)::int AS overdue_count,
+        COALESCE(SUM(i.amount-i.paid_amount) FILTER (WHERE i.due_on < $3::date AND i.paid_amount < i.amount),0) AS overdue_amount
+      FROM app.sale_installments i JOIN app.sales s ON s.id=i.sale_id
+      WHERE s.cancelled_at IS NULL AND ($1::boolean OR s.branch_id=ANY($2::integer[]))) b`,
     [isGlobalRole(actor.role), actor.branchIds, bangkokToday()],
   );
   return result.rows[0];

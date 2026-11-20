@@ -18,10 +18,10 @@ function readPositiveInt(value: string | undefined, fallback: number): number {
   return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
 }
 
-const poolSize = readPositiveInt(process.env.DATABASE_POOL_MAX, 1);
+const poolSize = readPositiveInt(process.env.DATABASE_POOL_MAX, 5);
 const idleTimeoutMillis = readPositiveInt(
   process.env.DATABASE_POOL_IDLE_TIMEOUT_MS,
-  10_000,
+  60_000,
 );
 const connectionTimeoutMillis = readPositiveInt(
   process.env.DATABASE_POOL_CONNECTION_TIMEOUT_MS,

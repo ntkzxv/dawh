@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSchedule } from "./schedule";
+import { buildSchedule } from "@/lib/sales/schedule";
 
 const S = (baht: number) => BigInt(baht * 100);
 const base = { priceSatang: S(10000), ratePct: "10", downSatang: S(2000), months: 12, firstDueOn: "2027-01-15" };

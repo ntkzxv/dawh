@@ -54,11 +54,15 @@ export async function listInventoryProducts(
     throw new ValidationError({ status: "Unknown stock status." });
   }
   const global = isGlobalRole(actor.role);
-  const result = await timedPoolQuery<{
-    total: number;
-    items: InventoryProductRow[];
-  }>(
-    `
+  const filterParams = [
+    global,
+    actor.branchIds,
+    warehouseId,
+    categoryId,
+    query,
+    status,
+  ];
+  const scopedStock = `
     WITH scoped_stock AS (
       SELECT sb.product_id, SUM(sb.quantity) AS on_hand,
         string_agg(DISTINCT w.name, ', ' ORDER BY w.name) AS warehouse_names
@@ -67,29 +71,11 @@ export async function listInventoryProducts(
       WHERE ($1::boolean OR w.branch_id=ANY($2::integer[]))
         AND ($3::integer IS NULL OR w.id=$3)
       GROUP BY sb.product_id
-    ), branch_stock AS (
-      SELECT sb.product_id,b.id AS branch_id,b.name AS branch_name,
-        SUM(sb.quantity)::text AS quantity
-      FROM app.stock_balances sb
-      JOIN app.warehouses w ON w.id=sb.warehouse_id
-      JOIN app.branches b ON b.id=w.branch_id
-      WHERE ($1::boolean OR w.branch_id=ANY($2::integer[]))
-        AND ($3::integer IS NULL OR w.id=$3)
-      GROUP BY sb.product_id,b.id,b.name
-    ), inventory AS (
-      SELECT p.id,p.sku,p.name,p.active,pg.name AS group_name,
-        p.category_id,c.name AS category_name,
-        p.brand_id,br.name AS brand_name,pm.name AS model_name,
-        p.unit_id,u.code AS unit_code,u.name AS unit_name,p.serial_tracked,
-        p.cost::text AS cost,p.sale_price::text AS sale_price,p.reorder_point::text AS reorder_point,
-        COALESCE(s.on_hand,0)::text AS on_hand,s.warehouse_names,
-        COALESCE((SELECT jsonb_agg(jsonb_build_object(
-          'branch_id',bs.branch_id,'branch_name',bs.branch_name,'quantity',bs.quantity
-        ) ORDER BY bs.branch_name) FROM branch_stock bs
-          WHERE bs.product_id=p.id AND bs.quantity::numeric>0),'[]'::jsonb) AS branch_stock,
-        CASE WHEN COALESCE(s.on_hand,0)<=0 THEN 'out_of_stock'
+    )`;
+  const statusSql = `CASE WHEN COALESCE(s.on_hand,0)<=0 THEN 'out_of_stock'
           WHEN p.reorder_point IS NOT NULL AND s.on_hand<p.reorder_point THEN 'low_stock'
-          ELSE 'in_stock' END AS status
+          ELSE 'in_stock' END`;
+  const fromWhere = `
       FROM app.products p
       JOIN app.units u ON u.id=p.unit_id
       LEFT JOIN app.product_groups pg ON pg.id=p.group_id
@@ -100,25 +86,47 @@ export async function listInventoryProducts(
       WHERE ($3::integer IS NULL OR s.product_id IS NOT NULL)
         AND ($4::integer IS NULL OR p.category_id=$4)
         AND ($5::text='' OR p.sku ILIKE '%'||$5||'%' OR p.name ILIKE '%'||$5||'%' OR c.name ILIKE '%'||$5||'%')
-    ), filtered AS (
-      SELECT * FROM inventory WHERE ($6::text IS NULL OR status=$6)
-    )
-    SELECT (SELECT COUNT(*)::integer FROM filtered) AS total,
-      COALESCE((SELECT jsonb_agg(to_jsonb(rows) ORDER BY rows.id DESC) FROM (
-        SELECT * FROM filtered ORDER BY id DESC LIMIT $7 OFFSET $8
-      ) rows),'[]'::jsonb) AS items
-  `,
-    [
-      global,
-      actor.branchIds,
-      warehouseId,
-      categoryId,
-      query,
-      status,
-      limit,
-      offset,
-    ],
-  );
-  const { total, items } = result.rows[0];
+        AND ($6::text IS NULL OR ${statusSql}=$6)`;
+  // Count skips branch_stock; page computes it only for the paged rows.
+  const [count, pageRows] = await Promise.all([
+    timedPoolQuery<{ total: number }>(
+      `${scopedStock} SELECT COUNT(*)::integer AS total ${fromWhere}`,
+      filterParams,
+    ),
+    timedPoolQuery<{ items: InventoryProductRow[] }>(
+      `${scopedStock}
+    SELECT COALESCE(jsonb_agg(to_jsonb(rows) ORDER BY rows.id DESC),'[]'::jsonb) AS items FROM (
+      SELECT pg_page.*, bs.branch_stock FROM (
+        SELECT p.id,p.sku,p.name,p.active,pg.name AS group_name,
+          p.category_id,c.name AS category_name,
+          p.brand_id,br.name AS brand_name,pm.name AS model_name,
+          p.unit_id,u.code AS unit_code,u.name AS unit_name,p.serial_tracked,
+          p.cost::text AS cost,p.sale_price::text AS sale_price,p.reorder_point::text AS reorder_point,
+          COALESCE(s.on_hand,0)::text AS on_hand,s.warehouse_names,
+          ${statusSql} AS status
+        ${fromWhere}
+        ORDER BY p.id DESC LIMIT $7 OFFSET $8
+      ) pg_page
+      LEFT JOIN LATERAL (
+        SELECT COALESCE(jsonb_agg(jsonb_build_object(
+          'branch_id',x.branch_id,'branch_name',x.branch_name,'quantity',x.quantity
+        ) ORDER BY x.branch_name),'[]'::jsonb) AS branch_stock
+        FROM (
+          SELECT b.id AS branch_id,b.name AS branch_name,SUM(sb.quantity)::text AS quantity
+          FROM app.stock_balances sb
+          JOIN app.warehouses w ON w.id=sb.warehouse_id
+          JOIN app.branches b ON b.id=w.branch_id
+          WHERE sb.product_id=pg_page.id
+            AND ($1::boolean OR w.branch_id=ANY($2::integer[]))
+            AND ($3::integer IS NULL OR w.id=$3)
+          GROUP BY b.id,b.name
+        ) x WHERE x.quantity::numeric>0
+      ) bs ON true
+    ) rows`,
+      [...filterParams, limit, offset],
+    ),
+  ]);
+  const total = count.rows[0].total;
+  const items = pageRows.rows[0].items;
   return pageResult(items, total, page, limit);
 }

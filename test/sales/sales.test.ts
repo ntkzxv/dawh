@@ -17,8 +17,8 @@ vi.mock("@/lib/warehouse/stock-documents", () => ({
   reverseDocumentInTx: vi.fn().mockResolvedValue([99]),
 }));
 
-import { cancelSale, createSale, fromSatang, lineTotalSatang, listSales, listSellableStock, toSatang } from "./sales";
-import { createCustomer } from "./customers";
+import { cancelSale, createSale, fromSatang, lineTotalSatang, listSales, listSellableStock, toSatang } from "@/lib/sales/sales";
+import { createCustomer } from "@/lib/sales/customers";
 import { requireModuleEnabled } from "@/lib/modules/status";
 
 const actorOf = (role: Actor["role"]): Actor => ({
@@ -185,7 +185,9 @@ describe("requireModuleEnabled", () => {
   });
   it("passes when enabled", async () => {
     query.mockResolvedValue(result([{ is_enabled: true }]));
+    const now = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 6_000); // outrun the status cache TTL
     await expect(requireModuleEnabled("sales")).resolves.toBeUndefined();
+    now.mockRestore();
   });
 });
 

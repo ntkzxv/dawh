@@ -77,7 +77,8 @@ const createAuth = () =>
     session: {
       expiresIn: oneDay * 7,
       updateAge: oneDay,
-      cookieCache: { enabled: false },
+      // Signed session cookie skips 2 DB lookups per request; revoke/ban takes effect within maxAge.
+      cookieCache: { enabled: true, maxAge: 60 },
     },
     rateLimit: {
       enabled: true,

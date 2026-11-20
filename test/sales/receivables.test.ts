@@ -5,8 +5,8 @@ const { query } = vi.hoisted(() => ({ query: vi.fn() }));
 vi.mock("@/lib/core/http/request-timing", () => ({ timedPoolQuery: query }));
 vi.mock("@/lib/auth/session", () => ({ requireSession: vi.fn() }));
 
-import { arOverview, listOverdue, listPayments } from "./receivables";
-import { bangkokToday } from "./sales";
+import { arOverview, listOverdue, listPayments } from "@/lib/sales/receivables";
+import { bangkokToday } from "@/lib/sales/sales";
 
 const actorOf = (role: Actor["role"]): Actor => ({
   id: 1, authUserId: "u1", role, branchIds: [7], name: "T", email: "t@example.test", image: null,

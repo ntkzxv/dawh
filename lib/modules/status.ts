@@ -180,7 +180,7 @@ export async function updateModuleStatus(
   }
   const nextReason = input.isEnabled ? null : maintenanceReason;
 
-  return withTransaction(async (client) => {
+  const result = await withTransaction(async (client) => {
     const previous = await client.query<{
       is_enabled: boolean;
       maintenance_reason: string | null;
@@ -236,14 +236,25 @@ export async function updateModuleStatus(
       updatedAt: status.updated_at.toISOString(),
     };
   });
+  moduleEnabledCache.delete(input.moduleKey);
+  return result;
 }
 
+const MODULE_CACHE_TTL_MS = 5_000;
+// shortcut: other server instances see a status change up to 5s late; move to a shared cache if this must be instant.
+const moduleEnabledCache = new Map<ManagedModuleKey, { isEnabled: boolean | undefined; expiresAt: number }>();
+
 export async function requireModuleEnabled(key: ManagedModuleKey) {
-  const result = await timedPoolQuery<{ is_enabled: boolean }>(
-    `SELECT is_enabled FROM app.module_statuses WHERE module_key = $1`,
-    [key],
-  );
-  if (result.rows[0]?.is_enabled === false) {
+  let entry = moduleEnabledCache.get(key);
+  if (!entry || entry.expiresAt <= Date.now()) {
+    const result = await timedPoolQuery<{ is_enabled: boolean }>(
+      `SELECT is_enabled FROM app.module_statuses WHERE module_key = $1`,
+      [key],
+    );
+    entry = { isEnabled: result.rows[0]?.is_enabled, expiresAt: Date.now() + MODULE_CACHE_TTL_MS };
+    moduleEnabledCache.set(key, entry);
+  }
+  if (entry.isEnabled === false) {
     throw new ApiError(503, "MODULE_DISABLED", "This module is currently unavailable.");
   }
 }

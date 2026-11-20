@@ -1,15 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Actor } from "@/lib/warehouse/core";
 import { ApiError, ValidationError } from "@/lib/core/http/errors";
-import { encodeWarehouseCursor } from "./cursor-pagination";
+import { encodeWarehouseCursor } from "@/lib/warehouse/cursor-pagination";
 
 const { query } = vi.hoisted(() => ({ query: vi.fn() }));
 vi.mock("@/lib/core/http/request-timing", () => ({ timedPoolQuery: query }));
 vi.mock("@/lib/auth/session", () => ({ requireSession: vi.fn() }));
 
-import { getPurchaseOrder, listPurchaseOrders } from "./purchase-orders";
-import { getCarrierReceipt, listCarrierReceipts } from "./carrier-receipts";
-import { listCatalog, listCatalogPage } from "./catalog";
+import { getPurchaseOrder, listPurchaseOrders } from "@/lib/warehouse/purchase-orders";
+import { getCarrierReceipt, listCarrierReceipts } from "@/lib/warehouse/carrier-receipts";
+import { listCatalog, listCatalogPage } from "@/lib/warehouse/catalog";
 
 const actor: Actor = {
   id: 1, authUserId: "user-1", role: "MANAGER", branchIds: [7],
