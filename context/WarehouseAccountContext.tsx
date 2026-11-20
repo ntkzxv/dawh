@@ -29,6 +29,7 @@ type AccountContextValue = {
 const AccountContext = createContext<AccountContextValue | null>(null);
 const protectedPrefixes = [
   "/warehouse",
+  "/sales",
   "/workspace",
   "/account",
   "/settings",
