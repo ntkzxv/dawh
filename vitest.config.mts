@@ -11,7 +11,7 @@ export default defineConfig({
     },
   },
   test: {
-    include: ["lib/**/*.test.ts"],
+    include: ["test/**/*.test.ts"],
     exclude: ["node_modules", ".next", ".agents"],
   },
 });

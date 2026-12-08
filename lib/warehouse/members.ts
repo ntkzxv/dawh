@@ -5,6 +5,7 @@ import { auth } from "@/lib/auth";
 import { assertDirectEmailChangeAllowed } from "@/lib/auth/account-security";
 import { timedPoolQuery } from "@/lib/core/http/request-timing";
 import { withTransaction } from "@/lib/core/db/transaction";
+import { clearActorCache } from "@/lib/warehouse/access";
 import {
   ApiError,
   ConflictError,
@@ -58,6 +59,15 @@ async function assertBranches(branchIds: number[]) {
       branchIds: "One or more branches do not exist or are inactive.",
     });
 }
+// Member writes change what getActor caches (role, branches, banned/deleted), so drop it afterwards.
+async function withMemberWrite(work: (client: PoolClient) => Promise<void>) {
+  try {
+    await withTransaction(work);
+  } finally {
+    clearActorCache();
+  }
+}
+
 export async function createMember(
   actor: Actor,
   body: Record<string, unknown>,
@@ -187,7 +197,7 @@ export async function updateMember(
     (Object.keys(body).length === 1 && body.profile && !profile)
   )
     return mapMember(actor, current);
-  await withTransaction(async (client) => {
+  await withMemberWrite(async (client) => {
     if (current.role === "ADMIN" && role !== "ADMIN")
       await assertAnotherAdmin(client, memberId);
     if (emailChanged) {
@@ -271,7 +281,7 @@ export async function softDeleteMember(actor: Actor, memberId: number) {
   if (current.detailLevel !== "FULL")
     throw new ApiError(403, "FORBIDDEN", "Only an admin can delete a member.");
   if (current.deletedAt) return current;
-  await withTransaction(async (client) => {
+  await withMemberWrite(async (client) => {
     if (current.role === "ADMIN") await assertAnotherAdmin(client, memberId);
     await client.query(
       `UPDATE app.app_users SET deleted_at=now(),deleted_by_id=$1,updated_at=now() WHERE id=$2`,
@@ -294,7 +304,7 @@ export async function softDeleteMember(actor: Actor, memberId: number) {
 export async function restoreMember(actor: Actor, memberId: number) {
   requireRole(actor, ["ADMIN"]);
   await loadMember(actor, memberId);
-  await withTransaction(async (client) => {
+  await withMemberWrite(async (client) => {
     await client.query(
       `UPDATE app.app_users SET deleted_at=NULL,deleted_by_id=NULL,updated_at=now() WHERE id=$1`,
       [memberId],
@@ -320,7 +330,7 @@ export async function resetMemberPassword(
       initialPassword: "Use at least eight characters.",
     });
   const hash = await (await auth.$context).password.hash(password);
-  await withTransaction(async (client) => {
+  await withMemberWrite(async (client) => {
     await client.query(
       `UPDATE public.account SET password=$1,"updatedAt"=now() WHERE "userId"=(SELECT auth_user_id FROM app.app_users WHERE id=$2) AND "providerId"='credential'`,
       [hash, memberId],

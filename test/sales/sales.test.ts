@@ -10,6 +10,7 @@ vi.mock("@/lib/core/http/request-timing", () => ({ timedPoolQuery: query }));
 vi.mock("@/lib/auth/session", () => ({ requireSession: vi.fn() }));
 vi.mock("@/lib/core/db/transaction", () => ({
   withTransaction: (work: (client: unknown) => unknown) => work({ query: clientQuery }),
+  withRetryableTransaction: (work: (client: unknown) => unknown) => work({ query: clientQuery }),
 }));
 vi.mock("@/lib/warehouse/ledger", () => ({ postInventoryLine }));
 vi.mock("@/lib/warehouse/stock-documents", () => ({
@@ -99,6 +100,21 @@ describe("createSale", () => {
     expect(lineInsert[1]).toEqual([11, 9, "3", "33.33", "99.99", []]);
     expect(sqls.some((sql) => sql.includes("idempotency_keys(") && sql.includes("SALE_CREATE"))).toBe(true);
     expect(sqls.some((sql) => sql.includes("audit_events"))).toBe(true);
+  });
+
+  it("posts stock lines in ascending productId order", async () => {
+    query.mockResolvedValueOnce(result([{ id: 2 }]));
+    query.mockResolvedValueOnce(result([{ branch_id: 7 }]));
+    query.mockResolvedValueOnce(result([{ id: 9, serial_tracked: false, sale_price: null }, { id: 3, serial_tracked: false, sale_price: null }]));
+    clientQuery
+      .mockResolvedValueOnce(result())
+      .mockResolvedValueOnce(result([{ id: 50 }]))
+      .mockResolvedValueOnce(result([{ id: 11, record_no: "SO-1" }]));
+    await createSale(counter, {
+      ...body,
+      lines: [{ productId: 9, quantity: "1", unitPrice: "1" }, { productId: 3, quantity: "1", unitPrice: "1" }],
+    }, "key-12345678");
+    expect(postInventoryLine.mock.calls.map(([, line]) => line.productId)).toEqual([3, 9]);
   });
 
   describe("installment", () => {

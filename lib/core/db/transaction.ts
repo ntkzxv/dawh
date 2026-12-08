@@ -21,3 +21,22 @@ export async function withTransaction<T>(
     client.release();
   }
 }
+
+const RETRYABLE_CODES = new Set(["40P01", "40001"]);
+const MAX_ATTEMPTS = 3;
+
+// Opt-in for writes that may lose a deadlock/serialization race. The whole transaction is
+// rolled back before a retry, so `work` must be safe to re-run (idempotency checks run inside it).
+export async function withRetryableTransaction<T>(
+  work: (client: PoolClient) => Promise<T>,
+): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await withTransaction(work);
+    } catch (error) {
+      const code = (error as { code?: unknown } | null)?.code;
+      if (attempt >= MAX_ATTEMPTS || typeof code !== "string" || !RETRYABLE_CODES.has(code)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 10 * attempt + Math.random() * 40));
+    }
+  }
+}

@@ -2,7 +2,7 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 import { timedPoolQuery } from "@/lib/core/http/request-timing";
-import { withTransaction } from "@/lib/core/db/transaction";
+import { withRetryableTransaction, withTransaction } from "@/lib/core/db/transaction";
 import {
   ApiError,
   NotFoundError,
@@ -276,7 +276,9 @@ export async function createSale(actor: Actor, body: Record<string, unknown>, ke
   const hash = createHash("sha256")
     .update(JSON.stringify({ actor: actor.id, customerId, warehouseId, paymentMethod, referenceNo, note, lines: priced, saleType, terms }))
     .digest("hex");
-  return withTransaction(async (client) => {
+  // Post stock in a fixed product order so concurrent sales lock balance rows in the same order.
+  priced.sort((a, b) => a.productId - b.productId);
+  return withRetryableTransaction(async (client) => {
     const prior = await client.query<{ result_entity_id: number; request_hash: string; operation: string }>(
       `SELECT result_entity_id,request_hash,operation FROM app.idempotency_keys WHERE key=$1 FOR UPDATE`,
       [key],

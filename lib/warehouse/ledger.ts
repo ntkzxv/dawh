@@ -15,18 +15,22 @@ type InventoryLine = {
 // The balance and immutable movement are written in the caller's transaction.
 export async function postInventoryLine(client: PoolClient, line: InventoryLine): Promise<number> {
   const { documentId, warehouseId, productId, quantity } = line;
-  await client.query(`
-    INSERT INTO app.stock_balances(warehouse_id, product_id, quantity)
-    VALUES ($1, $2, 0)
-    ON CONFLICT DO NOTHING
-  `, [warehouseId, productId]);
-
-  const balance = await client.query(`
-    UPDATE app.stock_balances
-    SET quantity = quantity + $3::numeric, updated_at = now()
-    WHERE warehouse_id = $1 AND product_id = $2 AND quantity + $3::numeric >= 0
-    RETURNING quantity
-  `, [warehouseId, productId, quantity]);
+  // One statement per line. A negative delta must be a plain UPDATE: INSERT ... ON CONFLICT checks the
+  // CHECK (quantity >= 0) on the proposed row before conflict detection, so a negative upsert always fails.
+  const balance = Number(quantity) < 0
+    ? await client.query(`
+        UPDATE app.stock_balances
+        SET quantity = quantity + $3::numeric, updated_at = now()
+        WHERE warehouse_id = $1 AND product_id = $2 AND quantity + $3::numeric >= 0
+        RETURNING quantity
+      `, [warehouseId, productId, quantity])
+    : await client.query(`
+        INSERT INTO app.stock_balances AS b(warehouse_id, product_id, quantity)
+        VALUES ($1, $2, $3::numeric)
+        ON CONFLICT (warehouse_id, product_id) DO UPDATE
+        SET quantity = b.quantity + EXCLUDED.quantity, updated_at = now()
+        RETURNING quantity
+      `, [warehouseId, productId, quantity]);
   if (!balance.rowCount) {
     throw new ApiError(409, "INSUFFICIENT_STOCK", "This movement would make stock negative.");
   }

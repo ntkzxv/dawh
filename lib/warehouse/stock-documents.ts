@@ -3,7 +3,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import type { PoolClient } from "pg";
 import { timedPoolQuery } from "@/lib/core/http/request-timing";
-import { withTransaction } from "@/lib/core/db/transaction";
+import { withRetryableTransaction, withTransaction } from "@/lib/core/db/transaction";
 import {
   ApiError,
   NotFoundError,
@@ -144,7 +144,9 @@ export async function postStockDocument(
   const hash = createHash("sha256")
     .update(JSON.stringify({ kind, warehouseId, destinationId, reason, lines }))
     .digest("hex");
-  return withTransaction(async (client) => {
+  // Lock balances in (product, warehouse) order so concurrent postings and transfers cannot deadlock.
+  const orderedLines = [...lines].sort((a, b) => a.productId - b.productId);
+  return withRetryableTransaction(async (client) => {
     const prior = await client.query<{
       result_entity_id: number;
       request_hash: string;
@@ -181,23 +183,13 @@ export async function postStockDocument(
         [destinationDocId, sourceDocId],
       );
     }
-    for (const line of lines) {
-      await postInventoryLine(client, {
-        documentId: sourceDocId,
-        warehouseId,
-        productId: line.productId,
-        quantity: line.delta,
-        serialNumbers: line.serialNumbers,
-      });
+    for (const line of orderedLines) {
+      const source = { documentId: sourceDocId, warehouseId, productId: line.productId, quantity: line.delta, serialNumbers: line.serialNumbers };
       if (destinationDocId && destinationId) {
-        await postInventoryLine(client, {
-          documentId: destinationDocId,
-          warehouseId: destinationId,
-          productId: line.productId,
-          quantity: line.delta.slice(1),
-          serialNumbers: line.serialNumbers,
-        });
-      }
+        const dest = { documentId: destinationDocId, warehouseId: destinationId, productId: line.productId, quantity: line.delta.slice(1), serialNumbers: line.serialNumbers };
+        for (const posting of warehouseId < destinationId ? [source, dest] : [dest, source])
+          await postInventoryLine(client, posting);
+      } else await postInventoryLine(client, source);
       if (!tracked.get(line.productId)) continue;
       if (Number(line.delta) < 0) {
         await issueSerials(client, line.productId, line.serialNumbers, warehouseId, destinationId);

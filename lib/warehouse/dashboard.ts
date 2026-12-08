@@ -68,8 +68,26 @@ function parseDashboardDateRange(search: URLSearchParams) {
   return { from, to };
 }
 
+const DASHBOARD_CACHE_TTL_MS = 15_000;
+// shortcut: per-process cache; other instances and writes show up to 15s late, move to a shared cache or invalidate on stock writes if that matters.
+const dashboardCache = new Map<string, { value: WarehouseDashboard; expiresAt: number }>();
+
+export function clearDashboardCache() {
+  dashboardCache.clear();
+}
+
 export async function getWarehouseDashboard(actor: Actor, search = new URLSearchParams()): Promise<WarehouseDashboard> {
   requireRole(actor, ["ADMIN", "CEO", "MANAGER", "COUNTER_STAFF", "EMPLOYEE"]);
+  parseDashboardDateRange(search); // reject bad input before touching the cache
+  const key = JSON.stringify([actor.role, [...actor.branchIds].sort((a, b) => a - b), [...search.entries()].sort()]);
+  const hit = dashboardCache.get(key);
+  if (hit && hit.expiresAt > Date.now()) return hit.value;
+  const value = await loadWarehouseDashboard(actor, search);
+  dashboardCache.set(key, { value, expiresAt: Date.now() + DASHBOARD_CACHE_TTL_MS });
+  return value;
+}
+
+async function loadWarehouseDashboard(actor: Actor, search: URLSearchParams): Promise<WarehouseDashboard> {
   const global = isGlobalRole(actor.role);
   const scope = [global, actor.branchIds];
   const { from, to } = parseDashboardDateRange(search);

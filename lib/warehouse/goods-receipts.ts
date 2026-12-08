@@ -1,7 +1,7 @@
 import "server-only";
 
 import { timedPoolQuery } from "@/lib/core/http/request-timing";
-import { withTransaction } from "@/lib/core/db/transaction";
+import { withRetryableTransaction, withTransaction } from "@/lib/core/db/transaction";
 import { ApiError, NotFoundError, ValidationError } from "@/lib/core/http/errors";
 import { audit, id, idempotencyKey, optionalText, quantity, requireBranch, requireRole, text, type Actor } from "@/lib/warehouse/core";
 import { attachEvidence } from "@/lib/warehouse/media";
@@ -107,7 +107,7 @@ export async function createGoodsReceipt(actor: Actor, body: Record<string, unkn
 export async function postGoodsReceipt(actor: Actor, receiptId: number, key: string) {
   requireRole(actor, ["ADMIN", "CEO", "MANAGER", "COUNTER_STAFF"]);
   idempotencyKey(key);
-  const documentId = await withTransaction(async (client) => {
+  const documentId = await withRetryableTransaction(async (client) => {
     const receipt = await client.query<{ id: number; carrier_receipt_id: number; receiving_branch_id: number; warehouse_id: number; posted_at: Date | null; purchase_order_id: number }>(`
       SELECT gr.*,cr.purchase_order_id FROM app.goods_receipts gr JOIN app.carrier_receipts cr ON cr.id=gr.carrier_receipt_id WHERE gr.id=$1 FOR UPDATE OF gr`, [receiptId]);
     if (!receipt.rowCount) throw new NotFoundError("Goods receipt");
@@ -127,14 +127,20 @@ export async function postGoodsReceipt(actor: Actor, receiptId: number, key: str
     const lines = await client.query<{ id: number; purchase_order_line_id: number; product_id: number; good_quantity: string; unit_price: string; serial_numbers: string[]; ordered_quantity: string }>(`
       SELECT gl.id,gl.purchase_order_line_id,pl.product_id,gl.good_quantity,pl.unit_price,gl.serial_numbers,pl.quantity AS ordered_quantity
       FROM app.goods_receipt_lines gl JOIN app.purchase_order_lines pl ON pl.id=gl.purchase_order_line_id
-      WHERE gl.goods_receipt_id=$1 ORDER BY gl.id`, [receiptId]);
-    for (const line of lines.rows) {
-      const previous = await client.query<{ allowed: boolean }>(`
-        SELECT COALESCE(sum(other_line.good_quantity),0)+$2::numeric<=$3::numeric AS allowed
-        FROM app.goods_receipt_lines other_line JOIN app.goods_receipts other_receipt ON other_receipt.id=other_line.goods_receipt_id
-        WHERE other_line.purchase_order_line_id=$1 AND other_receipt.posted_at IS NOT NULL AND other_receipt.reversed_at IS NULL`, [line.purchase_order_line_id, line.good_quantity, line.ordered_quantity]);
-      if (!previous.rows[0].allowed) throw new ApiError(409, "PO_QUANTITY_EXCEEDED", "Good quantity would exceed the ordered quantity.");
-    }
+      WHERE gl.goods_receipt_id=$1 ORDER BY pl.product_id,gl.id`, [receiptId]);
+    // One set-based check for all lines (was one query per line).
+    const exceeded = await client.query(`
+      SELECT 1 FROM app.goods_receipt_lines gl JOIN app.purchase_order_lines pl ON pl.id=gl.purchase_order_line_id
+      LEFT JOIN (
+        SELECT o.purchase_order_line_id,sum(o.good_quantity) AS posted_quantity
+        FROM app.goods_receipt_lines o JOIN app.goods_receipts r ON r.id=o.goods_receipt_id
+        WHERE r.posted_at IS NOT NULL AND r.reversed_at IS NULL
+          AND o.purchase_order_line_id IN (SELECT purchase_order_line_id FROM app.goods_receipt_lines WHERE goods_receipt_id=$1)
+        GROUP BY o.purchase_order_line_id
+      ) prev ON prev.purchase_order_line_id=gl.purchase_order_line_id
+      WHERE gl.goods_receipt_id=$1 AND COALESCE(prev.posted_quantity,0)+gl.good_quantity>pl.quantity
+      LIMIT 1`, [receiptId]);
+    if (exceeded.rowCount) throw new ApiError(409, "PO_QUANTITY_EXCEEDED", "Good quantity would exceed the ordered quantity.");
     const doc = await client.query<{ id: number }>(`INSERT INTO app.inventory_documents(kind,warehouse_id,goods_receipt_id,posted_by_id) VALUES ('GOODS_RECEIPT',$1,$2,$3) RETURNING id`, [gr.warehouse_id, receiptId, actor.id]);
     const newDocId = doc.rows[0].id;
     for (const line of lines.rows) {

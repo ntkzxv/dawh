@@ -19,11 +19,22 @@ export type Actor = {
   image: string | null;
 };
 
+// shortcut: per-process cache; other instances see member/role/branch changes up to 30s late, move to a shared cache if that matters.
+const ACTOR_CACHE_TTL_MS = 30_000;
+const actorCache = new Map<string, { actor: Actor; expiresAt: number }>();
+
+export function clearActorCache() {
+  actorCache.clear();
+}
+
 export async function getActor(
   request?: Request,
   options: { includeLocalizedNames?: boolean } = {},
 ): Promise<Actor> {
   const session = await requireSession(request);
+  const cacheKey = `${session.user.id}:${options.includeLocalizedNames ? 1 : 0}`;
+  const cached = actorCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) return cached.actor;
   const actorStartedAt = performance.now();
   try {
     const result = await timedPoolQuery<{
@@ -61,7 +72,7 @@ export async function getActor(
         "This account cannot use the warehouse.",
       );
     }
-    return {
+    const actor: Actor = {
       id: user.id,
       authUserId: user.auth_user_id,
       role: user.role,
@@ -82,6 +93,9 @@ export async function getActor(
       email: user.email,
       image: user.image,
     };
+    // Only successful (enabled) lookups are cached; disabled accounts always hit the DB.
+    actorCache.set(cacheKey, { actor, expiresAt: Date.now() + ACTOR_CACHE_TTL_MS });
+    return actor;
   } finally {
     addRequestTiming("actorMs", performance.now() - actorStartedAt);
   }
