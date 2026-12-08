@@ -69,7 +69,7 @@ export default function SalesLayout({ children }: { children: ReactNode }) {
           hubPath="/workspace"
           settingsPath="/settings"
         >
-          <SalesNavigation isMinimized={isMinimized} userRole={account?.me?.role ?? null} />
+          <SalesNavigation isMinimized={isMinimized} />
         </NavbarMain>
       </motion.aside>
 

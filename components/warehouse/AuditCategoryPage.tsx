@@ -36,6 +36,7 @@ export default function AuditCategoryPage({ categoryId }: { categoryId: string }
   const action = params.get("action") ?? "";
   const entityType = params.get("entityType") ?? "";
   const sort = params.get("sort") ?? "date_desc";
+  const filterKey = JSON.stringify({ categoryId, query, from, to, action, entityType, sort });
   const category = AUDIT_CATEGORIES.find((item) => item.id === categoryId);
   const parsedPage = Number(params.get("page") ?? "1");
   const page = Number.isSafeInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
@@ -80,10 +81,10 @@ export default function AuditCategoryPage({ categoryId }: { categoryId: string }
       active = false;
     };
   }, [from, to, action, entityType, sort]);
-  const loading = result?.key !== searchKey;
-  const events = result?.key === searchKey ? result.items : [];
-  const total = result?.key === searchKey ? result.total : 0;
-  const error = result?.key === searchKey ? result.error : null;
+  const loading = result?.key !== filterKey;
+  const events = result?.key === filterKey ? result.items : [];
+  const total = result?.key === filterKey ? result.total : 0;
+  const error = result?.key === filterKey ? result.error : null;
   const activeFilterCount = [query, from || to, action, entityType, sort !== "date_desc" ? sort : ""]
     .filter(Boolean).length;
 
@@ -134,7 +135,7 @@ export default function AuditCategoryPage({ categoryId }: { categoryId: string }
       .auditPage({ category: categoryId, q: query, from, to, action, entityType, sort, page }, controller.signal)
       .then((response) => {
         setResult({
-          key: searchKey,
+          key: filterKey,
           items: response.data.items,
           total: response.data.total,
           error: null,
@@ -152,7 +153,7 @@ export default function AuditCategoryPage({ categoryId }: { categoryId: string }
               : isThai
                 ? "โหลดบันทึกไม่สำเร็จ"
                 : "Could not load audit events.";
-        setResult({ key: searchKey, items: [], total: 0, error: message });
+        setResult({ key: filterKey, items: [], total: 0, error: message });
       });
     return () => controller.abort();
   }, [categoryId, query, from, to, action, entityType, sort, page, isThai, searchKey]);

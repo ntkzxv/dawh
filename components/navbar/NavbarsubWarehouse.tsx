@@ -14,6 +14,8 @@ export interface NavbarsubWarehouseProps {
   userRole?: string | null;
   onNavigate?: (path: string) => void;
   menuItems?: MenuGroup[];
+  navLabel?: string;
+  pendingPath?: string | null;
 }
 
 export interface SubMenuItem {
@@ -22,6 +24,7 @@ export interface SubMenuItem {
   badge?: string | number;
   icon?: React.ElementType;
   isRestricted?: boolean;
+  matchPathPrefix?: boolean;
 }
 
 export interface MenuGroup {
@@ -39,12 +42,15 @@ export default function NavbarsubWarehouse({
   userRole: propUserRole,
   onNavigate,
   menuItems: providedMenuItems,
+  navLabel,
+  pendingPath,
 }: NavbarsubWarehouseProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { theme } = useTheme();
   const isLight = theme === "light";
   const appLang = useAppLanguage();
+  const [optimisticPath, setOptimisticPath] = useState<string | null>(null);
 
 
 
@@ -99,12 +105,20 @@ export default function NavbarsubWarehouse({
 
   const normalizedLang = (propLang ?? (appLang?.toLowerCase() === "en" ? "en" : "th")) as "en" | "th";
   const t = translations[normalizedLang] || translations.th;
-  const isPathActive = (path: string) => {
+  const activePath = optimisticPath ?? pendingPath ?? pathname;
+  const isPathActive = (path: string, matchPathPrefix = false) => {
     const [targetPath, query] = path.split("?");
-    if (targetPath !== pathname) return false;
+    const activePathname = activePath.split("?")[0];
+    if (
+      targetPath !== activePathname &&
+      !(matchPathPrefix && activePathname.startsWith(`${targetPath}/`))
+    ) return false;
     if (!query) return true;
     const params = new URLSearchParams(query);
-    return Array.from(params.entries()).every(([key, value]) => searchParams.get(key) === value);
+    const activeParams = activePath.includes("?")
+      ? new URLSearchParams(activePath.split("?")[1])
+      : searchParams;
+    return Array.from(params.entries()).every(([key, value]) => activeParams.get(key) === value);
   };
 
   const warehouseMenuItems: MenuGroup[] = [
@@ -212,7 +226,7 @@ export default function NavbarsubWarehouse({
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(() => {
     const initial: Record<string, boolean> = {};
     menuItems.forEach((group) => {
-      if (group.children?.some((child) => isPathActive(child.path))) {
+      if (group.children?.some((child) => isPathActive(child.path, child.matchPathPrefix))) {
         initial[group.id] = true;
       }
     });
@@ -224,14 +238,25 @@ export default function NavbarsubWarehouse({
   const popupRef = useRef<HTMLDivElement>(null);
   const buttonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
+  useEffect(() => {
+    if (!optimisticPath) return;
+    const [targetPath, query] = optimisticPath.split("?");
+    if (pathname !== targetPath) return;
+    if (query) {
+      const targetParams = new URLSearchParams(query);
+      if (!Array.from(targetParams.entries()).every(([key, value]) => searchParams.get(key) === value)) return;
+    }
+    setOptimisticPath(null);
+  }, [pathname, optimisticPath, searchParams]);
+
   // Auto-expand active group on route change
   useEffect(() => {
     menuItems.forEach((group) => {
-      if (group.children?.some((child) => isPathActive(child.path))) {
+      if (group.children?.some((child) => isPathActive(child.path, child.matchPathPrefix))) {
         setExpandedGroups((prev) => ({ ...prev, [group.id]: true }));
       }
     });
-  }, [pathname]);
+  }, [pathname, pendingPath, optimisticPath]);
 
   // Handle outside click, escape key, resize and scroll for minimized flyout
   useEffect(() => {
@@ -273,7 +298,17 @@ export default function NavbarsubWarehouse({
     path: string,
     event: React.MouseEvent<HTMLAnchorElement>,
   ) => {
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) return;
+
     setActivePopupGroup(null);
+    setOptimisticPath(path);
     if (onNavigate) {
       event.preventDefault();
       onNavigate(path);
@@ -312,14 +347,19 @@ export default function NavbarsubWarehouse({
 
   return (
     <>
-      <nav className="w-full space-y-1.5 py-2 transition-all duration-700 ease-[cubic-bezier(0.4,0,0.2,1)]">
+      <nav
+        aria-label={navLabel}
+        className="w-full space-y-1.5 py-2 transition-all duration-700 ease-[cubic-bezier(0.4,0,0.2,1)]"
+      >
         {menuItems.map((item) => {
           const Icon = item.icon;
           const hasChildren = item.children && item.children.length > 0;
-          const isChildActive = item.children?.some((child) => isPathActive(child.path));
+          const isChildActive = item.children?.some((child) =>
+            isPathActive(child.path, child.matchPathPrefix),
+          );
           const isExpanded = expandedGroups[item.id] ?? false;
           const isPopupOpen = activePopupGroup?.id === item.id;
-          const isSelfActive = item.path === pathname;
+          const isSelfActive = item.path ? isPathActive(item.path) : false;
 
           // Case 1: Single item without children (Direct Route)
           if (!hasChildren && item.path) {
@@ -526,7 +566,7 @@ export default function NavbarsubWarehouse({
                       }`}
                     >
                       {item.children?.map((child) => {
-                        const isActive = isPathActive(child.path);
+                        const isActive = isPathActive(child.path, child.matchPathPrefix);
                         const ChildIcon = child.icon;
 
                         return (
@@ -632,7 +672,7 @@ export default function NavbarsubWarehouse({
             </div>
             <div className="space-y-1 max-h-[380px] overflow-y-auto no-scrollbar pt-[5px] pb-0.5">
               {activePopupGroup.children?.map((child) => {
-                const isActive = isPathActive(child.path);
+                const isActive = isPathActive(child.path, child.matchPathPrefix);
                 const ChildIcon = child.icon;
 
                 return (

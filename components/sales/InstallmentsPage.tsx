@@ -10,14 +10,14 @@ import SidePanel from "@/components/common/SidePanel";
 import DatePicker from "@/components/common/DatePicker";
 import SearchInput from "@/components/common/SearchInput";
 import SalesPageFrame from "@/components/sales/SalesPageFrame";
-import { DetailRow, LoadMore, MiniTable, PanelSection, SalesField, TableFrame, Toolbar, useFormStyles } from "@/components/sales/SalesUi";
+import { DetailRow, MiniTable, PanelSection, SalesField, SalesPagination, SalesSearchSkeleton, TableFrame, Toolbar, useFormStyles } from "@/components/sales/SalesUi";
 import { baht, methodLabel, statusLabel } from "@/components/sales/SalesTransactionsPage";
 import { useDebouncedValue } from "@/components/sales/useDebouncedValue";
 import { SkeletonBox } from "@/components/loading_screen/SkeletonLoading";
 import { Notice, message, useRemote } from "@/components/warehouse/Ui";
 import { useNotification } from "@/context/NotificationContext";
 import { useOptionalWarehouseAccount } from "@/context/WarehouseAccountContext";
-import { useCursorResource } from "@/hooks/useCursorResource";
+import { useOffsetResource } from "@/hooks/useOffsetResource";
 import { ApiRequestError } from "@/lib/api/client";
 import { salesApi, type PaymentMethod, type SaleDetail, type SaleSummary } from "@/lib/api/sales";
 import { printReceiptHref } from "@/components/sales/PrintDocs";
@@ -35,10 +35,10 @@ export default function InstallmentsPage() {
   const preselect = Number(useSearchParams().get("saleId"));
   const [selectedId, setSelectedId] = useState<number | null>(Number.isInteger(preselect) && preselect > 0 ? preselect : null);
   const load = useCallback(
-    (cursor: string | null, signal: AbortSignal) => salesApi.openInstallments(cursor, query, signal),
+    (page: number, signal: AbortSignal) => salesApi.openInstallments(page, query, signal),
     [query],
   );
-  const { items, page, loading, loadingMore, error, refresh, loadMore } = useCursorResource(load);
+  const { items, page, currentPage, setCurrentPage, loading, initialLoading, error, refresh } = useOffsetResource(load);
 
   const columns: DataTableColumn<SaleSummary>[] = [
     { key: "record", header: isThai ? "เลขที่บิล" : "Bill no.", className: "font-mono", render: (row) => row.record_no },
@@ -51,20 +51,20 @@ export default function InstallmentsPage() {
     <SalesPageFrame titleEn="Installment payments" titleTh="บันทึกชำระค่างวด">
       {error && <Notice tone="error">{error}</Notice>}
       <Toolbar>
-        <SearchInput
+        {initialLoading ? <SalesSearchSkeleton /> : <SearchInput
           value={search}
           onChange={setSearch}
           placeholder={isThai ? "ค้นหาเลขที่บิล ชื่อ หรือเบอร์โทร" : "Search bill no., name or phone"}
           aria-label={isThai ? "ค้นหาสัญญาผ่อน" : "Search installment contracts"}
           clearLabel={isThai ? "ล้างคำค้นหา" : "Clear search"}
           width="w-full sm:w-72"
-        />
+        />}
       </Toolbar>
       <TableFrame>
         <DataTable
           columns={columns}
           data={items}
-          isLoading={loading}
+          isLoading={loading && page === null}
           keyExtractor={(row) => row.id}
           selectedKey={selectedId}
           onRowClick={(row) => setSelectedId(row.id)}
@@ -73,7 +73,7 @@ export default function InstallmentsPage() {
           minWidth="600px"
         />
       </TableFrame>
-      <LoadMore show={page?.hasMore} loading={loadingMore} onClick={() => void loadMore()} />
+      <SalesPagination page={page} currentPage={currentPage} loading={loading} onPageChange={setCurrentPage} />
       {selectedId && <ContractPanel saleId={selectedId} onClose={() => setSelectedId(null)} onChanged={() => void refresh()} />}
     </SalesPageFrame>
   );

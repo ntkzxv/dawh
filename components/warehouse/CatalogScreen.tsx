@@ -198,8 +198,17 @@ export default function CatalogScreen({
     ],
     [kind],
   );
+  const filterKey = JSON.stringify({
+    kind,
+    search: supportsSearchAndFilters ? debouncedSearch.trim() : "",
+    status: supportsStatusFilter ? statusFilter : "all",
+    branch: kind === "warehouses" ? branchFilter : "all",
+    usage: supportsUsageFilter ? usageFilter : "all",
+    group: kind === "product-categories" ? groupFilter : "all",
+    brand: kind === "product-models" ? brandFilter : "all",
+  });
   const load = useCallback(
-    (signal: AbortSignal) => {
+    async (signal: AbortSignal) => {
       const params = new URLSearchParams({
         page: String(currentPage),
         limit: String(pageSize),
@@ -212,9 +221,12 @@ export default function CatalogScreen({
         if (kind === "product-categories" && groupFilter !== "all") params.set("groupId", groupFilter);
         if (kind === "product-models" && brandFilter !== "all") params.set("brandId", brandFilter);
       }
-      return warehouseApi.catalogPage(kind, params, signal);
+      return {
+        ...await warehouseApi.catalogPage(kind, params, signal),
+        requestedFilterKey: filterKey,
+      };
     },
-    [kind, currentPage, debouncedSearch, statusFilter, branchFilter, usageFilter, groupFilter, brandFilter, supportsSearchAndFilters, supportsStatusFilter, supportsUsageFilter],
+    [kind, currentPage, debouncedSearch, statusFilter, branchFilter, usageFilter, groupFilter, brandFilter, supportsSearchAndFilters, supportsStatusFilter, supportsUsageFilter, filterKey],
   );
   const loadRefs = useCallback(
     async (signal: AbortSignal) => {
@@ -233,11 +245,9 @@ export default function CatalogScreen({
     enabled: isFormOpen || (filtersOpen && (kind === "warehouses" || kind === "product-categories" || kind === "product-models")),
   });
 
-  const { data, loading, error, refresh } = useRemote(load, {
-    resetDataOnLoadChange: true,
-  });
-  const currentData = data?.page.page === currentPage ? data : null;
-  const totalItems = data?.page.total ?? 0;
+  const { data, loading, error, refresh } = useRemote(load);
+  const currentData = data?.requestedFilterKey === filterKey ? data : null;
+  const totalItems = currentData?.page.total ?? 0;
   const totalPages = Math.ceil(totalItems / pageSize);
   const displayedPage = currentPage;
   const visibleRows = currentData?.items ?? [];
@@ -250,7 +260,7 @@ export default function CatalogScreen({
     return () => {
       active = false;
     };
-  }, [data, totalPages, currentPage]);
+  }, [currentData, totalPages, currentPage]);
   const canEdit = !!currentData && canEditCatalog(account?.me?.role, kind);
 
   const save = async (body: Record<string, unknown>) => {

@@ -9,7 +9,7 @@ import {
   type Actor,
   type Role,
 } from "@/lib/warehouse/core";
-import { cursorPageResult, parseCursorPage } from "@/lib/warehouse/cursor-pagination";
+import { pageResult, parsePage } from "@/lib/warehouse/pagination";
 
 export const salesRoles: readonly Role[] = ["ADMIN", "CEO", "MANAGER", "COUNTER_STAFF"];
 
@@ -33,18 +33,25 @@ function parseCustomer(body: Record<string, unknown>, partial: boolean) {
 
 export async function listCustomers(actor: Actor, search: URLSearchParams) {
   requireRole(actor, salesRoles);
-  const { limit, cursor } = parseCursorPage(search);
+  const { page, limit, offset } = parsePage(search);
   const query = search.get("q")?.trim() ?? "";
   if (query.length > 100) throw new ValidationError({ q: "Use at most 100 characters." });
-  const result = await timedPoolQuery<Record<string, unknown> & { id: number }>(
+  const filters = [query];
+  const [count, result] = await Promise.all([
+    timedPoolQuery<{ total: number }>(
+      `SELECT COUNT(*)::integer AS total FROM app.customers
+      WHERE ($1::text = '' OR full_name ILIKE '%' || $1 || '%' OR phone ILIKE '%' || $1 || '%' OR citizen_id ILIKE '%' || $1 || '%')`,
+      filters,
+    ),
+    timedPoolQuery<Record<string, unknown> & { id: number }>(
     `SELECT id,full_name,phone,citizen_id,address,note,created_at
     FROM app.customers
     WHERE ($1::text = '' OR full_name ILIKE '%' || $1 || '%' OR phone ILIKE '%' || $1 || '%' OR citizen_id ILIKE '%' || $1 || '%')
-      AND ($2::bigint IS NULL OR id < $2)
-    ORDER BY id DESC LIMIT $3`,
-    [query, cursor?.parentId ?? null, limit + 1],
-  );
-  return cursorPageResult(result.rows, limit, (row) => ({ parentId: row.id }));
+    ORDER BY id DESC LIMIT $2 OFFSET $3`,
+      [query, limit, offset],
+    ),
+  ]);
+  return pageResult(result.rows, count.rows[0].total, page, limit);
 }
 
 export async function getCustomer(actor: Actor, customerId: number) {

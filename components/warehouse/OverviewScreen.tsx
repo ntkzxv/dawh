@@ -11,6 +11,8 @@ import {
   CalendarDays,
   CircleAlert,
   Clock3,
+  Eye,
+  EyeOff,
   Package,
 } from "lucide-react";
 import WarehousePageTemplate from "@/app/warehouse/_components/WarehousePageTemplate";
@@ -79,8 +81,8 @@ export default function OverviewScreen() {
     (signal: AbortSignal) => warehouseApi.dashboard(signal, appliedRange?.from, appliedRange?.to),
     [appliedRange],
   );
-  const { data, loading, error } = useRemote(load);
-  const pageLoading = Boolean(account?.loading) || (!isEmployee && loading && !data);
+  const { data, loading, error } = useRemote(load, { resetDataOnLoadChange: true });
+  const pageLoading = Boolean(account?.loading && !account.me) || (!isEmployee && loading && !data);
 
   useEffect(() => {
     if (!dateFilterOpen) return;
@@ -264,7 +266,7 @@ export default function OverviewScreen() {
             label={isThai ? "สินค้าที่ใช้งาน" : "Active products"}
             value={data?.summary.activeProducts ?? null}
             detail={isThai ? "รหัสสินค้าที่ยังเปิดใช้งาน" : "Active product records"}
-            loading={loading}
+            loading={pageLoading}
             isThai={isThai}
             isLight={isLight}
           />
@@ -273,7 +275,7 @@ export default function OverviewScreen() {
             label={isThai ? "SKU ที่มีสินค้า" : "SKUs in stock"}
             value={data?.summary.stockedProducts ?? null}
             detail={isThai ? "รหัสสินค้าที่มียอดคงเหลือ" : "Distinct products with on-hand stock"}
-            loading={loading}
+            loading={pageLoading}
             isThai={isThai}
             isLight={isLight}
           />
@@ -282,7 +284,7 @@ export default function OverviewScreen() {
             label={isThai ? (appliedRange ? "รับเข้าในช่วงวันที่" : "รับเข้าวันนี้") : (appliedRange ? "Received in range" : "Received today")}
             value={data?.summary.receivedToday ?? null}
             detail={isThai ? "เอกสารรับสินค้าที่ลงรายการแล้ว" : "Receipt documents posted"}
-            loading={loading}
+            loading={pageLoading}
             isThai={isThai}
             isLight={isLight}
             monochromeDark
@@ -293,7 +295,7 @@ export default function OverviewScreen() {
             label={isThai ? (appliedRange ? "เบิกออกในช่วงวันที่" : "เบิกออกวันนี้") : (appliedRange ? "Issued in range" : "Issued today")}
             value={data?.summary.issuedToday ?? null}
             detail={isThai ? "เอกสารเบิกสินค้าที่ลงรายการแล้ว" : "Issue documents posted"}
-            loading={loading}
+            loading={pageLoading}
             isThai={isThai}
             isLight={isLight}
             monochromeDark
@@ -309,7 +311,7 @@ export default function OverviewScreen() {
             secondaryLabel={isThai ? "หมดสต๊อก" : "Out of stock"}
             secondaryValue={data?.summary.outOfStockProducts ?? null}
             color="warning"
-            loading={loading}
+            loading={pageLoading}
             isThai={isThai}
             isLight={isLight}
             monochromeDark
@@ -318,8 +320,9 @@ export default function OverviewScreen() {
             icon={<CircleAlert size={16} />}
             label={isThai ? "ปัญหาที่ยังเปิด" : "Open issues"}
             value={data?.summary.openIssues ?? null}
+            detail={isThai ? "รายการที่ยังรอการแก้ไขหรือปิด" : "Issues awaiting resolution or closure"}
             color="danger"
-            loading={loading}
+            loading={pageLoading}
             isThai={isThai}
             isLight={isLight}
             monochromeDark
@@ -328,45 +331,31 @@ export default function OverviewScreen() {
             icon={<Clock3 size={16} />}
             label={isThai ? "ติดตามเคลมเกินกำหนด" : "Overdue claim follow-ups"}
             value={data?.summary.overdueClaims ?? null}
+            detail={isThai ? "เคลมที่เลยกำหนดติดตามและยังเปิดอยู่" : "Open claims past their follow-up date"}
             color="info"
-            loading={loading}
+            loading={pageLoading}
             isThai={isThai}
             isLight={isLight}
           />
-          <div className={`flex min-h-[108px] flex-col justify-between rounded-xl border p-4 ${cardClass(isLight)}`}>
-            <span className={`text-sm ${mutedClass(isLight)}`}>{isThai ? "มูลค่าคงเหลือตามต้นทุน" : "On-hand value at cost"}</span>
-            <p className={`truncate text-xl font-bold tabular-nums ${isLight ? "text-[#222222]" : "text-[#F4F4F5]"}`}>
-              {loading ? <SkeletonBox className="h-6 w-36 rounded" /> : formatCurrency(data?.summary.totalInventoryValue ?? null, isThai)}
-            </p>
-            {loading ? (
-              <SkeletonBox className="h-3 w-32 rounded" />
-            ) : (
-              <>
-                <p className={`text-xs ${mutedClass(isLight)}`}>
-                  {isGlobalRole(account?.me?.role)
-                    ? isThai ? "รวมทุกสาขา" : "All branches"
-                    : isThai ? "รวมสาขาที่มีสิทธิ์" : "All accessible branches"}
-                </p>
-                {!!data?.summary.unpricedStockProducts && (
-                  <p className="text-xs text-[var(--status-warning-text)]">
-                    {isThai
-                      ? `ยังไม่ระบุต้นทุน ${formatQuantity(data.summary.unpricedStockProducts, isThai)} SKU`
-                      : `${formatQuantity(data.summary.unpricedStockProducts, isThai)} SKUs missing cost`}
-                  </p>
-                )}
-              </>
-            )}
-          </div>
+          <InventoryValueCard
+            key={`${account?.me?.authUserId ?? "guest"}:${account?.me?.role ?? "unknown"}`}
+            value={data?.summary.totalInventoryValue ?? null}
+            unpricedProducts={data?.summary.unpricedStockProducts ?? null}
+            loading={pageLoading}
+            isThai={isThai}
+            isLight={isLight}
+            canView={isGlobalRole(account?.me?.role)}
+          />
         </section>
 
         <section className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1.8fr)_minmax(300px,0.9fr)]">
-          <MovementTrend data={data?.monthlyMovements ?? []} loading={loading} isThai={isThai} isLight={isLight} hasDateRange={Boolean(appliedRange)} />
-          <CategoryDonut data={data?.categoryMix ?? []} loading={loading} isThai={isThai} isLight={isLight} />
+          <MovementTrend data={data?.monthlyMovements ?? []} loading={pageLoading} isThai={isThai} isLight={isLight} hasDateRange={Boolean(appliedRange)} />
+          <CategoryDonut data={data?.categoryMix ?? []} loading={pageLoading} isThai={isThai} isLight={isLight} />
         </section>
 
         <section className="grid min-w-0 gap-5 xl:grid-cols-2">
-          <BranchStockList data={data?.branchStock ?? []} loading={loading} isThai={isThai} isLight={isLight} />
-          <LowStockList data={data?.lowStockItems ?? []} loading={loading} isThai={isThai} isLight={isLight} />
+          <BranchStockList data={data?.branchStock ?? []} loading={pageLoading} isThai={isThai} isLight={isLight} />
+          <LowStockList data={data?.lowStockItems ?? []} loading={pageLoading} isThai={isThai} isLight={isLight} />
         </section>
 
         <section className={`space-y-4 rounded-xl border p-4 sm:p-5 ${cardClass(isLight)}`}>
@@ -379,7 +368,7 @@ export default function OverviewScreen() {
               {isThai ? "ดูประวัติทั้งหมด" : "View movement log"}
             </Link>
           </div>
-          {loading ? (
+          {pageLoading ? (
             <div className="space-y-2">{[0, 1, 2, 3].map((row) => <SkeletonBox key={row} className="h-11 rounded-lg" />)}</div>
           ) : data?.recentMovements.length ? (
             <div className={dataTableFrameClassName(isLight)}>
@@ -393,6 +382,92 @@ export default function OverviewScreen() {
       </div>
       )}
     </WarehousePageTemplate>
+  );
+}
+
+function InventoryValueCard({
+  value,
+  unpricedProducts,
+  loading,
+  isThai,
+  isLight,
+  canView,
+}: {
+  value: string | number | null;
+  unpricedProducts: number | null;
+  loading: boolean;
+  isThai: boolean;
+  isLight: boolean;
+  canView: boolean;
+}) {
+  const [isVisible, setIsVisible] = useState(false);
+  const cardTitle = isThai ? "มูลค่าคงเหลือตามต้นทุน" : "On-hand value at cost";
+
+  return (
+    <article className={`relative min-h-[142px] overflow-hidden rounded-xl border p-4 ${cardClass(isLight)}`}>
+      <div
+        aria-hidden={canView && !isVisible}
+        className={`flex h-full min-h-[108px] flex-col justify-between transition-[filter,opacity] duration-200 ${canView && !isVisible ? "select-none blur-[5px] opacity-70" : ""}`}
+      >
+        <div className="flex items-center justify-between gap-3">
+          <h2 className={`text-sm ${mutedClass(isLight)}`}>{cardTitle}</h2>
+        </div>
+        {canView && isVisible ? (
+          <>
+            <p className={`truncate text-xl font-bold tabular-nums ${isLight ? "text-[#222222]" : "text-[#F4F4F5]"}`}>
+              {loading ? <SkeletonBox className="h-6 w-36 rounded" /> : formatCurrency(value, isThai)}
+            </p>
+            {loading ? (
+              <SkeletonBox className="h-3 w-32 rounded" />
+            ) : (
+              <div>
+                <p className={`text-xs ${mutedClass(isLight)}`}>{isThai ? "รวมทุกสาขา" : "All branches"}</p>
+                {!!unpricedProducts && (
+                  <p className="text-xs text-[var(--status-warning-text)]">
+                    {isThai
+                      ? `ยังไม่ระบุต้นทุน ${formatQuantity(unpricedProducts, isThai)} SKU`
+                      : `${formatQuantity(unpricedProducts, isThai)} SKUs missing cost`}
+                  </p>
+                )}
+              </div>
+            )}
+          </>
+        ) : canView ? (
+          <div className={`flex flex-1 flex-col justify-center ${isLight ? "text-[#222222]" : "text-[#F4F4F5]"}`}>
+            <div className="flex items-center gap-3">
+              <span className="h-6 w-36 rounded bg-current/40" />
+              <span className="h-4 w-12 rounded bg-current/25" />
+            </div>
+            <svg className="mt-2 h-7 w-full" viewBox="0 0 240 28" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M2 22 C28 20 30 9 56 14 S88 24 112 11 145 6 166 14 198 22 238 4" fill="none" stroke="currentColor" strokeWidth="3" />
+            </svg>
+          </div>
+        ) : (
+          <div className="flex flex-1 items-center justify-center">
+            <p className={`text-sm font-medium ${mutedClass(isLight)}`}>
+              {isThai ? "ไม่มีสิทธิ์ในการเข้าถึง" : "You don't have permission to view this"}
+            </p>
+          </div>
+        )}
+      </div>
+      {canView && (
+        <button
+          type="button"
+          aria-label={isVisible ? (isThai ? "ซ่อนมูลค่าคงเหลือ" : "Hide inventory value") : (isThai ? "แสดงมูลค่าคงเหลือ" : "Show inventory value")}
+          aria-pressed={isVisible}
+          title={isVisible ? (isThai ? "ซ่อนยอด" : "Hide value") : (isThai ? "แสดงยอด" : "Show value")}
+          onClick={() => setIsVisible((visible) => !visible)}
+          className={`absolute right-4 top-4 z-10 flex size-8 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--status-info)] ${isLight ? "bg-[#F1F5F9] hover:bg-[#E4EAF1]" : "bg-white/10 hover:bg-white/15"}`}
+        >
+          {isVisible ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
+        </button>
+      )}
+      {canView && !isVisible && (
+        <span className={`pointer-events-none absolute inset-x-0 bottom-3 text-center text-xs font-medium ${mutedClass(isLight)}`}>
+          {isThai ? "กดไอคอนตาเพื่อแสดงยอด" : "Select the eye to reveal value"}
+        </span>
+      )}
+    </article>
   );
 }
 
@@ -446,6 +521,7 @@ function AlertMetric({
   value,
   secondaryLabel,
   secondaryValue,
+  detail,
   color,
   loading,
   isThai,
@@ -457,6 +533,7 @@ function AlertMetric({
   value: number | null;
   secondaryLabel?: string;
   secondaryValue?: number | null;
+  detail?: string;
   color: "warning" | "danger" | "info";
   loading: boolean;
   isThai: boolean;
@@ -467,20 +544,26 @@ function AlertMetric({
     ? "text-white"
     : color === "warning" ? "text-[var(--status-warning-text)]" : color === "danger" ? "text-[var(--status-danger-text)] dark:text-[var(--status-danger-text)]" : "text-[var(--status-info)]";
   return (
-    <article className={`flex min-h-[108px] items-start gap-3 rounded-xl border p-4 ${cardClass(isLight)}`}>
-      <span className={`mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg ${isLight ? "bg-[#F1F5F9]" : "bg-white/5"} ${colorClass}`}>{icon}</span>
-      <div className="min-w-0 flex-1">
-        <p className={`text-sm ${monochromeDark && !isLight ? "text-white" : mutedClass(isLight)}`}>{label}</p>
-        <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span className={`font-mono text-xl font-bold tabular-nums ${colorClass}`}>
-            {loading ? <SkeletonBox className="inline-block h-6 w-12 rounded align-middle" /> : formatQuantity(value, isThai)}
-          </span>
-          {secondaryLabel && (
-            <span className={`text-xs ${monochromeDark && !isLight ? "text-white" : mutedClass(isLight)}`}>
-              {secondaryLabel} <strong className="font-mono">{loading ? "…" : formatQuantity(secondaryValue ?? null, isThai)}</strong>
-            </span>
-          )}
-        </div>
+    <article className={`flex min-h-[142px] flex-col gap-4 rounded-xl border p-5 ${cardClass(isLight)}`}>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className={`min-w-0 text-sm ${monochromeDark && !isLight ? "text-white" : mutedClass(isLight)}`}>{label}</h2>
+        <span className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${isLight ? "bg-[#F1F5F9]" : "bg-white/5"} ${colorClass}`}>{icon}</span>
+      </div>
+      <div>
+        <p className={`font-mono text-[30px] font-bold leading-9 tabular-nums ${colorClass}`}>
+          {loading ? <SkeletonBox className="h-8 w-20 rounded" /> : formatQuantity(value, isThai)}
+        </p>
+        {(secondaryLabel || detail) && (
+          <p className={`mt-1 text-xs ${monochromeDark && !isLight ? "text-white" : mutedClass(isLight)}`}>
+            {loading ? (
+              <SkeletonBox className="h-3 w-32 rounded" />
+            ) : secondaryLabel ? (
+              <>{secondaryLabel} <strong className="font-mono">{formatQuantity(secondaryValue ?? null, isThai)}</strong> {isThai ? "รายการ" : "products"}</>
+            ) : (
+              detail
+            )}
+          </p>
+        )}
       </div>
     </article>
   );

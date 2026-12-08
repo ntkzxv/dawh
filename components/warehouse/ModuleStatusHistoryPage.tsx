@@ -296,7 +296,7 @@ export default function ModuleStatusHistoryPage() {
                 columns={columns}
                 data={items}
                 keyExtractor={(item) => item.id}
-                isLoading={isLoading}
+                isLoading={isLoading && items.length === 0}
                 emptyTitle={isThai ? "ไม่พบประวัติตามตัวกรองที่เลือก" : "No history matches these filters."}
                 minWidth="1080px"
               />

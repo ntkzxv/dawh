@@ -36,7 +36,7 @@ export interface UseAccountMenuReturn {
 export function useAccountMenu(
   options: UseAccountMenuOptions = {},
 ): UseAccountMenuReturn {
-  const { navigateWithLoading } = useLoading();
+  const { navigateWithLoading, startLoading, stopLoading } = useLoading();
   const language = useAppLanguage();
   const activeLanguage = options.lang ?? language;
   const warehouseAccount = useOptionalWarehouseAccount();
@@ -88,7 +88,13 @@ export function useAccountMenu(
     missingFields: [],
     isComplete: true,
     handleLogout: async () => {
-      await logout();
+      startLoading({ exitTransition: "fade", timeoutMs: 0 });
+      try {
+        await logout();
+      } catch (error) {
+        stopLoading();
+        throw error;
+      }
     },
     handleGuardedNavigate: (target, fallbackPath) => {
       if (fallbackPath) navigateWithLoading(fallbackPath);

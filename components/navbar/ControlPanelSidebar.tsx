@@ -30,6 +30,7 @@ import {
 } from "@/components/warehouse/auditLog";
 import DropdownMenu from "./DropdownMenu";
 import NavbarsubWarehouse, { type MenuGroup } from "./NavbarsubWarehouse";
+import { SkeletonBox } from "@/components/loading_screen/SkeletonLoading";
 
 const DEFAULT_LOGO_LIGHT_THEME = "/assets/dawh_nospacewight_dark_logo.png";
 const DEFAULT_LOGO_DARK_THEME = "/assets/dawh_nospacewight_light_logo.png";
@@ -60,10 +61,17 @@ export default function ControlPanelSidebar({
   const { isThai } = accountMenu;
   const isLight = theme === "light";
   const [isAccountOpen, setIsAccountOpen] = useState(false);
+  const [pendingPath, setPendingPath] = useState<string | null>(null);
   const [accountPopupPosition, setAccountPopupPosition] = useState({ top: 16, left: 90 });
   const accountButtonRef = useRef<HTMLButtonElement | null>(null);
   const accountPopupRef = useRef<HTMLDivElement | null>(null);
   const [logoErrorSource, setLogoErrorSource] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (pendingPath && pathname === pendingPath.split("?")[0]) {
+      setPendingPath(null);
+    }
+  }, [pathname, pendingPath]);
 
   useEffect(() => {
     if (!isAccountOpen || !isMinimized) return;
@@ -176,7 +184,10 @@ export default function ControlPanelSidebar({
                 : "master-data";
     onTabChange(nextTab);
     onMobileClose?.();
-    if (pathname !== path) router.push(path);
+    if (pathname !== path) {
+      setPendingPath(path);
+      router.push(path);
+    }
   };
 
   return (
@@ -202,8 +213,16 @@ export default function ControlPanelSidebar({
         {/* Sidebar logo */}
         {/* ======================================================== */}
         <div className={`flex flex-col items-center justify-center w-full overflow-hidden shrink-0 px-2.5 transition-all duration-700 ease-[cubic-bezier(0.4,0,0.2,1)] ${isMinimized ? "h-[88px]" : "h-[80px]"}`}>
-          <div
-            className={`relative flex items-center justify-center transition-all duration-700 ease-[cubic-bezier(0.4,0,0.2,1)] ${
+          <button
+            type="button"
+            aria-label={isThai ? "เปิดศูนย์รวมโมดูล" : "Open Module Hub"}
+            title={isThai ? "เปิดศูนย์รวมโมดูล" : "Open Module Hub"}
+            onClick={() => navigateWithLoading(
+              "/workspace",
+              isThai ? "กำลังเปิดศูนย์รวมโมดูล..." : "Opening workspace hub...",
+              isThai ? "กำลังโหลดโมดูลและสิทธิ์การใช้งาน..." : "Loading modules and access permissions...",
+            )}
+            className={`relative flex items-center justify-center border-0 bg-transparent p-0 transition-all duration-700 ease-[cubic-bezier(0.4,0,0.2,1)] cursor-pointer ${
               isMinimized ? "w-[38px] h-[38px]" : "w-full h-[39px] scale-95"
             }`}
           >
@@ -246,7 +265,7 @@ export default function ControlPanelSidebar({
                 </span>
               </div>
             )}
-          </div>
+          </button>
         </div>
 
         {mobileOpen && (
@@ -279,6 +298,7 @@ export default function ControlPanelSidebar({
             lang={isThai ? "th" : "en"}
             menuItems={menuItems}
             onNavigate={navigateControlPanel}
+            pendingPath={pendingPath}
           />
           <AnimatePresence>
             {isAccountOpen && !isMinimized && (
@@ -416,12 +436,12 @@ export default function ControlPanelSidebar({
               }`}
             >
               <div
-                className={`shrink-0 flex items-center justify-center overflow-hidden transition-all duration-700 ease-[cubic-bezier(0.4,0,0.2,1)] rounded-full border ${
+                className={`shrink-0 flex items-center justify-center overflow-hidden transition-all duration-700 ease-[cubic-bezier(0.4,0,0.2,1)] rounded-full ${
                   isMinimized ? "w-8 h-8" : "w-9 h-9"
                 } ${
                   isLight
-                    ? "bg-[#F1F5F9] border-[#E4E4E7] text-[#222222]"
-                    : "bg-white/10 text-[#FFFFFF] border-white/20"
+                    ? "bg-[#F1F5F9] text-[#222222]"
+                    : "bg-white/10 text-[#FFFFFF]"
                 }`}
               >
                 {accountMenu.mounted && accountMenu.profile.avatar_url ? (
@@ -431,10 +451,10 @@ export default function ControlPanelSidebar({
                     alt={accountMenu.fullName}
                     className="w-full h-full object-cover"
                   />
+                ) : !accountMenu.isProfileLoaded && !accountMenu.fullName ? (
+                  <SkeletonBox className="size-full rounded-full" />
                 ) : (
-                  <span className="font-bold text-xs">
-                    {accountMenu.initials || "U"}
-                  </span>
+                  <UserRound size={17} aria-hidden="true" />
                 )}
               </div>
 
@@ -446,20 +466,20 @@ export default function ControlPanelSidebar({
                     : "max-w-[130px] opacity-100 translate-x-0 duration-350 delay-100"
                 }`}
               >
-                <p
+                {!accountMenu.isProfileLoaded && !accountMenu.fullName ? <div className={`h-3.5 w-24 rounded animate-pulse ${isLight ? "bg-slate-200" : "bg-white/15"}`} /> : <p
                   className={`text-[13px] font-semibold truncate leading-tight ${
                     isLight ? "text-[#222222]" : "text-[#FFFFFF]"
                   }`}
                 >
                   {accountMenu.fullName || (isThai ? "บัญชีผู้ใช้" : "User account")}
-                </p>
-                <p
+                </p>}
+                {!accountMenu.isProfileLoaded && !accountMenu.fullName ? <div className={`mt-1 h-3 w-16 rounded animate-pulse ${isLight ? "bg-slate-200" : "bg-white/15"}`} /> : <p
                   className={`text-[11.5px] truncate leading-tight mt-0.5 ${
                     isLight ? "text-[#383838]" : "text-[var(--text-secondary)]"
                   }`}
                 >
                   {accountMenu.accountSubtitle}
-                </p>
+                </p>}
               </div>
 
               {/* Expand/Collapse Chevron Indicator */}

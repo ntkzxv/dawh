@@ -148,8 +148,7 @@ export default function StockScreen({
     data.toDate === toDate &&
     data.kindFilter === kindFilter &&
     data.operatorFilter === operatorFilter &&
-    data.requestedSearch === search &&
-    data.requestedPage === page
+    data.requestedSearch === search
       ? data
       : null;
   const mayManageStock = canManageStock(account?.me?.role);

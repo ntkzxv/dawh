@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
 import { Geist_Mono, Prompt } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/context/ThemeContext";
@@ -73,16 +74,21 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const cookieStore = await cookies();
+  const savedTheme = cookieStore.get("dawh_theme")?.value;
+  const initialTheme = savedTheme === "light" ? "light" : "dark";
+
   return (
     <html
       lang="en"
       data-scroll-behavior="smooth"
-      className={`${geistMono.variable} ${prompt.variable} h-full antialiased`}
+      data-theme={initialTheme}
+      className={`${geistMono.variable} ${prompt.variable} h-full antialiased ${initialTheme}`}
     >
       <head>
         <link rel="icon" href={ICON_URL} sizes="any" type="image/png" />
@@ -96,8 +102,8 @@ export default function RootLayout({
         />
         <title>dawh</title>
       </head>
-      <body className="min-h-full flex flex-col bg-[#2C2C2C] text-white antialiased transition-colors duration-300">
-        <ThemeProvider>
+      <body className={`min-h-full flex flex-col bg-[#2C2C2C] text-white antialiased transition-colors duration-300 ${initialTheme}-theme`}>
+        <ThemeProvider initialTheme={initialTheme}>
           <LoadingProvider>
             <NotificationProvider>
               <AuthLoadingProvider>

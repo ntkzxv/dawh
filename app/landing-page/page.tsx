@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { motion, AnimatePresence, useScroll, useTransform, useSpring } from "framer-motion";
+import { motion, AnimatePresence, useMotionValueEvent, useScroll, useTransform, useSpring } from "framer-motion";
 import { getDawhLogo } from "@/config/brand";
 import { useTheme } from "@/context/ThemeContext";
 import { useAppLanguage, setAppLanguage } from "@/utils/language";
@@ -79,6 +79,96 @@ function ScrollFadeCard({
   );
 }
 
+function InteractiveLandingBackground({ isDark }: { isDark: boolean }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const context = canvas?.getContext("2d", { alpha: true });
+    if (!canvas || !context) return;
+
+    const pointer = { x: -1000, y: -1000, currentX: -1000, currentY: -1000 };
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let width = 0;
+    let height = 0;
+    let frame = 0;
+
+    const resize = () => {
+      window.cancelAnimationFrame(frame);
+      const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+      context.setTransform(ratio, 0, 0, ratio, 0, 0);
+      draw(performance.now());
+    };
+
+    const draw = (time: number) => {
+      context.clearRect(0, 0, width, height);
+      pointer.currentX += (pointer.x - pointer.currentX) * 0.075;
+      pointer.currentY += (pointer.y - pointer.currentY) * 0.075;
+      const color = isDark ? "255,255,255" : "34,34,34";
+      const step = width < 640 ? 16 : 12;
+      const waveBands = 6;
+
+      for (let band = 0; band < waveBands; band += 1) {
+        const baseY = (height * (band + 1)) / (waveBands + 1);
+        context.beginPath();
+
+        for (let x = 0; x <= width + step; x += step) {
+          const ambient = Math.sin(x * 0.006 + time * 0.00024 + band * 1.1) * 7
+            + Math.sin(x * 0.0027 - time * 0.00019 + band * 0.72) * 5;
+          const distance = Math.hypot(x - pointer.currentX, baseY - pointer.currentY);
+          const ripple = Math.sin(distance * 0.075 - time * 0.005) * Math.exp(-distance / 230) * 12;
+          const y = baseY + ambient + ripple;
+          if (x === 0) context.moveTo(x, y);
+          else context.lineTo(x, y);
+        }
+
+        const localRippleStrength = Math.exp(-Math.abs(baseY - pointer.currentY) / 230);
+        context.strokeStyle = `rgba(${color}, ${(isDark ? 0.095 : 0.065) + localRippleStrength * (isDark ? 0.055 : 0.075)})`;
+        context.lineWidth = band % 2 === 0 ? 1 : 0.7;
+        context.stroke();
+      }
+
+      if (!prefersReducedMotion.matches) frame = window.requestAnimationFrame(draw);
+    };
+
+    const handlePointerMove = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse") return;
+      pointer.x = event.clientX;
+      pointer.y = event.clientY;
+    };
+    const handlePointerLeave = () => {
+      pointer.x = -1000;
+      pointer.y = -1000;
+    };
+    const handleMotionPreference = () => {
+      window.cancelAnimationFrame(frame);
+      draw(performance.now());
+    };
+
+    window.addEventListener("resize", resize);
+    window.addEventListener("pointermove", handlePointerMove, { passive: true });
+    window.addEventListener("blur", handlePointerLeave);
+    prefersReducedMotion.addEventListener("change", handleMotionPreference);
+    resize();
+
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("resize", resize);
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("blur", handlePointerLeave);
+      prefersReducedMotion.removeEventListener("change", handleMotionPreference);
+    };
+  }, [isDark]);
+
+  return <canvas ref={canvasRef} className="pointer-events-none fixed inset-0 z-0" aria-hidden="true" />;
+}
+
 // --- Main Landing Page Component ---
 export default function DawhLandingPage() {
   const { theme, toggleTheme } = useTheme();
@@ -88,9 +178,25 @@ export default function DawhLandingPage() {
   const t = LANDING_TRANSLATIONS[appLang] || LANDING_TRANSLATIONS.TH;
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [activeAnalyticsTab, setActiveAnalyticsTab] = useState<"overview" | "warehouse" | "datacenter" | "audit">("overview");
+  const [activeAnalyticsTab, setActiveAnalyticsTab] = useState<"warehouse" | "datacenter" | "audit">("warehouse");
+  const [analyticsSlideDirection, setAnalyticsSlideDirection] = useState(1);
+  const analyticsRef = useRef<HTMLElement>(null);
   const [activeFaq, setActiveFaq] = useState<number | null>(0);
   const { scrollY } = useScroll();
+  const { scrollYProgress: analyticsProgress } = useScroll({
+    target: analyticsRef,
+    offset: ["start start", "end end"],
+  });
+  const analyticsTabs = ["warehouse", "datacenter", "audit"] as const;
+  const activeAnalyticsIndex = useRef(0);
+
+  useMotionValueEvent(analyticsProgress, "change", (progress) => {
+    const nextIndex = Math.min(analyticsTabs.length - 1, Math.round(progress * (analyticsTabs.length - 1)));
+    if (nextIndex === activeAnalyticsIndex.current) return;
+    setAnalyticsSlideDirection(nextIndex > activeAnalyticsIndex.current ? 1 : -1);
+    activeAnalyticsIndex.current = nextIndex;
+    setActiveAnalyticsTab(analyticsTabs[nextIndex]);
+  });
 
   // Physics-based spring smoothing to turn chunky scroll steps into silky momentum
   const smoothScrollY = useSpring(scrollY, {
@@ -125,111 +231,12 @@ export default function DawhLandingPage() {
 
   const ctaPointerEvents = useTransform(smoothScrollY, (val) => (val >= 115 ? "none" : "auto"));
 
-  useEffect(() => {
-    let isSnapping = false;
-    let accumulatedDelta = 0;
-    let accumulationTimer: ReturnType<typeof setTimeout> | undefined;
-    let unlockTimer: ReturnType<typeof setTimeout> | undefined;
-
-    const unlock = () => {
-      if (unlockTimer) clearTimeout(unlockTimer);
-      unlockTimer = setTimeout(() => {
-        isSnapping = false;
-      }, 120);
-    };
-
-    const handleWheel = (event: WheelEvent) => {
-      if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
-      if (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable='true']")) return;
-
-      event.preventDefault();
-      if (isSnapping) return;
-
-      accumulatedDelta += event.deltaY;
-      if (accumulationTimer) clearTimeout(accumulationTimer);
-      accumulationTimer = setTimeout(() => {
-        accumulatedDelta = 0;
-      }, 140);
-
-      if (Math.abs(accumulatedDelta) < 28) return;
-
-      const direction = Math.sign(accumulatedDelta);
-      accumulatedDelta = 0;
-      const stops = Array.from(document.querySelectorAll<HTMLElement>("[data-landing-snap-stop]"))
-        .map((element) => ({
-          element,
-          top: element.getBoundingClientRect().top + window.scrollY,
-        }))
-        .sort((a, b) => a.top - b.top);
-      const currentScrollY = window.scrollY;
-      const activeIndex = stops.reduce(
-        (index, stop, stopIndex) => stop.top <= currentScrollY + 32 ? stopIndex : index,
-        0,
-      );
-      const activeStop = stops[activeIndex];
-      const nextStop = stops[activeIndex + 1];
-      const previousStop = stops[activeIndex - 1];
-      const viewportStep = Math.max(window.innerHeight * 0.92, 480);
-      let targetTop: number | undefined;
-
-      if (direction > 0 && nextStop) {
-        const isIntroToAnalytics = activeStop?.element.dataset.landingSnapName === "intro"
-          && nextStop.element.dataset.landingSnapName === "analytics";
-        targetTop = isIntroToAnalytics || nextStop.top - currentScrollY <= viewportStep * 1.12
-          ? nextStop.top
-          : Math.min(currentScrollY + viewportStep, nextStop.top);
-      } else if (direction < 0 && activeStop) {
-        if (!previousStop && currentScrollY > activeStop.top + 8) {
-          targetTop = activeStop.top;
-        } else {
-          targetTop = currentScrollY - activeStop.top > viewportStep * 0.72
-            ? Math.max(currentScrollY - viewportStep, activeStop.top)
-            : previousStop?.top;
-        }
-      }
-
-      if (targetTop === undefined) return;
-
-      isSnapping = true;
-      window.scrollTo({
-        top: targetTop,
-        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-      });
-      if (unlockTimer) clearTimeout(unlockTimer);
-      unlockTimer = setTimeout(() => {
-        isSnapping = false;
-      }, 1200);
-    };
-
-    window.addEventListener("wheel", handleWheel, { passive: false });
-    window.addEventListener("scrollend", unlock);
-
-    return () => {
-      window.removeEventListener("wheel", handleWheel);
-      window.removeEventListener("scrollend", unlock);
-      if (accumulationTimer) clearTimeout(accumulationTimer);
-      if (unlockTimer) clearTimeout(unlockTimer);
-    };
-  }, []);
-
   return (
-    <div className={`landing-snap-root w-full min-h-screen transition-colors duration-300 relative overflow-x-clip font-sans ${
+    <div className={`relative isolate w-full min-h-screen overflow-x-clip font-sans transition-colors duration-300 ${
       isDark ? "bg-[#2C2C2C] text-white selection:bg-white/25 selection:text-white" : "bg-[#F8FAFC] text-slate-900 selection:bg-[#222222] selection:text-white"
     }`}>
-      {/* Background Subtle Gradient Blobs (Theme-aligned with DAWH canvas) */}
-      <div className={`absolute inset-0 overflow-hidden pointer-events-none -z-10 transition-opacity duration-300 ${
-        isDark ? "opacity-25" : "opacity-50"
-      }`}>
-        <div className={`absolute top-0 left-1/2 -translate-x-1/2 w-[1100px] h-[600px] blur-[130px] rounded-full ${
-          isDark ? "bg-zinc-800/25" : "bg-slate-200/50"
-        }`} />
-        <div className={`absolute top-[1200px] -left-[200px] w-[650px] h-[650px] blur-[140px] rounded-full ${
-          isDark ? "bg-neutral-800/30" : "bg-slate-100/60"
-        }`} />
-        <div className={`absolute top-[2800px] -right-[150px] w-[700px] h-[700px] blur-[150px] rounded-full ${
-          isDark ? "bg-zinc-800/20" : "bg-slate-200/40"
-        }`} />
-      </div>
+      <InteractiveLandingBackground isDark={isDark} />
+      <div className="relative z-10">
 
       {/* ========================================================= */}
       {/* 1. TRANSPARENT TOPBAR WITH SEPARATE ISLANDS               */}
@@ -354,8 +361,8 @@ export default function DawhLandingPage() {
       {/* ========================================================= */}
       {/* 2. HERO SECTION                                           */}
       {/* ========================================================= */}
-      <div className="landing-snap-panel landing-snap-panel--intro relative" data-landing-snap-stop data-landing-snap-name="intro">
-      <section className="landing-snap-panel--heading relative pt-32 pb-10 md:pt-44 md:pb-14 overflow-visible">
+      <div className="relative">
+      <section className="relative pt-32 pb-10 md:pt-44 md:pb-14 overflow-visible">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-4xl mx-auto flex flex-col items-center">
             {/* Main Headline (2 Separate Animated Lines with Same Color) */}
@@ -767,376 +774,180 @@ export default function DawhLandingPage() {
       {/* ========================================================= */}
       {/* 3. ANALYTICS & METRICS (PART OF THE INTRO PANEL) */}
       {/* ========================================================= */}
-      <section id="analytics" className="landing-snap-stop landing-snap-panel--heading pt-32 md:pt-44 pb-20 relative" data-landing-snap-stop data-landing-snap-name="analytics">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            {/* Section Heading: Appears slower and later, gracefully fading in as card finishes cut */}
-            <div className="text-center max-w-2xl mx-auto mb-16">
-              <motion.h2 
-                className={`text-3xl sm:text-5xl font-extrabold tracking-tight mb-3 ${
-                  isDark ? "text-white" : "text-[var(--text-primary)]"
-                }`}
-              >
-                {t.analytics.heading}
-              </motion.h2>
-              <motion.p 
-                initial={{ clipPath: "inset(0% 0% 100% 0%)" }}
-                whileInView={{ clipPath: "inset(0% 0% 0% 0%)" }}
-                viewport={{ once: false, amount: 0.25, margin: "-75px 0px -40px 0px" }}
-                transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-                className={`text-base sm:text-lg ${
-                  isDark ? "text-[var(--text-muted)]" : "text-[var(--text-muted)]"
-                }`}
-              >
-                {t.analytics.subtitle}
-              </motion.p>
-            </div>
-
-            {/* 4 KPI Grid Cards (Harmonious theme styling) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-14">
-            {/* KPI 1 */}
-            <ScrollFadeCard 
-              className={`p-7 rounded-3xl border shadow-xs hover:shadow-md hover:-translate-y-1 transition-all ${
-                isDark ? "bg-[#222222] border-[#444444] text-white" : "bg-white border-slate-200/90 text-slate-900 shadow-xs"
-              }`}
+      <section id="analytics" ref={analyticsRef} className="relative h-[300svh]">
+        <div className="sticky top-0 h-svh overflow-hidden">
+          <AnimatePresence mode="wait" initial={false} custom={analyticsSlideDirection}>
+            <motion.div
+              key={activeAnalyticsTab}
+              custom={analyticsSlideDirection}
+              initial="enter"
+              animate="center"
+              exit="exit"
+              variants={{
+                enter: (direction: number) => ({ opacity: 0, x: direction > 0 ? 96 : -96 }),
+                center: { opacity: 1, x: 0 },
+                exit: (direction: number) => ({ opacity: 0, x: direction > 0 ? -96 : 96 }),
+              }}
+              transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
+              className="relative isolate h-full w-full overflow-hidden"
             >
-              <div className={`w-10 h-10 rounded-2xl flex items-center justify-center mb-4 font-bold ${
-                isDark ? "bg-[var(--cards)] text-white border border-[#444444]" : "bg-slate-100 text-slate-800 border border-slate-200/60"
-              }`}>
-                <TrendingUp className="w-5 h-5" />
+              <div className="relative z-10 mx-auto flex h-full max-w-7xl flex-col justify-between px-4 pb-6 pt-28 sm:px-8 sm:pb-8 sm:pt-28 lg:px-12 lg:pb-10 lg:pt-28">
+                <header className="mt-2 flex items-start justify-between gap-4">
+                  <div>
+                    <p className={isDark ? "text-xs font-semibold uppercase tracking-[0.22em] text-white/55" : "text-xs font-semibold uppercase tracking-[0.22em] text-slate-500"}>
+                      {t.analytics.heading}
+                    </p>
+                    <h2 className={isDark ? "mt-2 text-2xl font-bold tracking-tight text-white sm:text-3xl" : "mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl"}>
+                      {t.analytics.tabs[activeAnalyticsTab]}
+                    </h2>
+                  </div>
+                </header>
+
+                {activeAnalyticsTab === "warehouse" && (
+                  <div className="grid flex-1 translate-y-2 content-center gap-6 py-5 lg:grid-cols-[0.8fr_1.2fr] lg:gap-12">
+                    <div className="flex flex-col justify-center">
+                      <p className={isDark ? "text-xs font-semibold uppercase tracking-[0.18em] text-white/50" : "text-xs font-semibold uppercase tracking-[0.18em] text-slate-500"}>
+                        {t.analytics.kpi2Title}
+                      </p>
+                      <p className={isDark ? "mt-3 text-5xl font-extrabold tracking-tight tabular-nums text-white sm:text-7xl" : "mt-3 text-5xl font-extrabold tracking-tight tabular-nums text-slate-900 sm:text-7xl"}>
+                        {t.analytics.kpi2Val}
+                      </p>
+                      <p className={isDark ? "mt-4 max-w-md text-sm leading-6 text-white/65 sm:text-base" : "mt-4 max-w-md text-sm leading-6 text-slate-600 sm:text-base"}>
+                        {t.analytics.kpi2Desc}
+                      </p>
+                    </div>
+                    <div className={isDark ? "rounded-[2rem] border border-white/10 bg-[#222222] p-5 sm:p-8" : "rounded-[2rem] border border-slate-200 bg-white p-5 shadow-sm sm:p-8"}>
+                      <div className="mb-6 flex items-center justify-between">
+                        <h3 className={isDark ? "text-lg font-bold text-white" : "text-lg font-bold text-slate-900"}>{t.analytics.breakdownTitle}</h3>
+                        <Box className={isDark ? "h-5 w-5 text-white/55" : "h-5 w-5 text-slate-500"} />
+                      </div>
+                      <div className="space-y-5">
+                        {[
+                          { label: t.analytics.warehouse.fmcgTitle, detail: t.analytics.warehouse.fmcgSub, value: 44 },
+                          { label: t.analytics.warehouse.machineryTitle, detail: t.analytics.warehouse.machinerySub, value: 28 },
+                          { label: t.analytics.warehouse.techTitle, detail: t.analytics.warehouse.techSub, value: 20 },
+                          { label: t.analytics.warehouse.transitTitle, detail: t.analytics.warehouse.transitSub, value: 8 },
+                        ].map((item) => (
+                          <div key={item.label}>
+                            <div className="mb-2 flex items-center justify-between gap-4">
+                              <span className={isDark ? "text-sm font-semibold text-white/85" : "text-sm font-semibold text-slate-700"}>{item.label}</span>
+                              <span className={isDark ? "text-sm font-bold tabular-nums text-white" : "text-sm font-bold tabular-nums text-slate-900"}>{item.value}%</span>
+                            </div>
+                            <div className={isDark ? "h-2 rounded-full bg-white/10" : "h-2 rounded-full bg-slate-100"}>
+                              <motion.div
+                                initial={{ width: 0 }}
+                                animate={{ width: item.value + "%" }}
+                                transition={{ duration: 0.65, ease: "easeOut" }}
+                                className={isDark ? "h-full rounded-full bg-white/75" : "h-full rounded-full bg-slate-700"}
+                              />
+                            </div>
+                            <p className={isDark ? "mt-1.5 text-xs text-white/45" : "mt-1.5 text-xs text-slate-500"}>{item.detail}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {activeAnalyticsTab === "datacenter" && (
+                  <div className="flex flex-1 translate-y-2 flex-col justify-center py-5">
+                    <div className="mb-8 max-w-3xl">
+                      <p className={isDark ? "text-xs font-semibold uppercase tracking-[0.18em] text-white/50" : "text-xs font-semibold uppercase tracking-[0.18em] text-slate-500"}>
+                        {t.analytics.kpi3Title}
+                      </p>
+                      <p className={isDark ? "mt-3 text-5xl font-extrabold tracking-tight tabular-nums text-white sm:text-7xl" : "mt-3 text-5xl font-extrabold tracking-tight tabular-nums text-slate-900 sm:text-7xl"}>
+                        {t.analytics.kpi3Val}
+                      </p>
+                      <p className={isDark ? "mt-3 max-w-2xl text-sm leading-6 text-white/65 sm:text-base" : "mt-3 max-w-2xl text-sm leading-6 text-slate-600 sm:text-base"}>
+                        {t.analytics.kpi3Desc}
+                      </p>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+                      {[
+                        { label: t.analytics.datacenter.activeTitle, detail: t.analytics.datacenter.activeSub, icon: Activity },
+                        { label: t.analytics.datacenter.settleTitle, detail: t.analytics.datacenter.settleSub, icon: CreditCard },
+                        { label: t.analytics.datacenter.reminderTitle, detail: t.analytics.datacenter.reminderSub, icon: Clock },
+                        { label: t.analytics.datacenter.recoveryTitle, detail: t.analytics.datacenter.recoverySub, icon: ShieldCheck },
+                      ].map((item, index) => {
+                        const StageIcon = item.icon;
+                        return (
+                          <div key={item.label} className={isDark ? "relative min-h-36 rounded-3xl border border-white/10 bg-[#222222] p-4 sm:p-6" : "relative min-h-36 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"}>
+                            <div className={isDark ? "mb-5 flex h-10 w-10 items-center justify-center rounded-2xl bg-white/10 text-white" : "mb-5 flex h-10 w-10 items-center justify-center rounded-2xl bg-slate-100 text-slate-700"}>
+                              <StageIcon className="h-5 w-5" />
+                            </div>
+                            <p className={isDark ? "text-sm font-bold text-white" : "text-sm font-bold text-slate-900"}>{item.label}</p>
+                            <p className={isDark ? "mt-1 text-xs leading-5 text-white/55" : "mt-1 text-xs leading-5 text-slate-500"}>{item.detail}</p>
+                            {index < 3 && <ArrowRight className={isDark ? "absolute right-3 top-5 hidden h-4 w-4 text-white/35 lg:block" : "absolute right-3 top-5 hidden h-4 w-4 text-slate-300 lg:block"} />}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {activeAnalyticsTab === "audit" && (
+                  <div className="grid flex-1 translate-y-2 content-center gap-6 py-5 lg:grid-cols-[0.8fr_1.2fr] lg:gap-12">
+                    <div className="flex flex-col justify-center">
+                      <div className={isDark ? "mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-white/10 text-white" : "mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-700"}>
+                        <ShieldCheck className="h-7 w-7" />
+                      </div>
+                      <p className={isDark ? "text-xs font-semibold uppercase tracking-[0.18em] text-white/50" : "text-xs font-semibold uppercase tracking-[0.18em] text-slate-500"}>
+                        {t.analytics.kpi4Title}
+                      </p>
+                      <p className={isDark ? "mt-3 text-5xl font-extrabold tracking-tight tabular-nums text-white sm:text-7xl" : "mt-3 text-5xl font-extrabold tracking-tight tabular-nums text-slate-900 sm:text-7xl"}>
+                        {t.analytics.kpi4Val}
+                      </p>
+                      <p className={isDark ? "mt-4 max-w-md text-sm leading-6 text-white/65 sm:text-base" : "mt-4 max-w-md text-sm leading-6 text-slate-600 sm:text-base"}>
+                        {t.analytics.kpi4Desc}
+                      </p>
+                    </div>
+                    <div className={isDark ? "relative rounded-[2rem] border border-white/10 bg-[#222222] p-5 sm:p-8" : "relative rounded-[2rem] border border-slate-200 bg-white p-5 shadow-sm sm:p-8"}>
+                      <div className={isDark ? "absolute bottom-10 left-[2.15rem] top-12 w-px bg-white/15" : "absolute bottom-10 left-[2.15rem] top-12 w-px bg-slate-200"} />
+                      <div className="relative space-y-5">
+                        {[
+                          { label: t.analytics.audit.ledgerTitle, detail: t.analytics.audit.ledgerSub, icon: Building2 },
+                          { label: t.analytics.audit.etaxTitle, detail: t.analytics.audit.etaxSub, icon: FileText },
+                          { label: t.analytics.audit.cryptoTitle, detail: t.analytics.audit.cryptoSub, icon: Lock },
+                          { label: t.analytics.audit.bankTitle, detail: t.analytics.audit.bankSub, icon: CreditCard },
+                        ].map((item) => {
+                          const AuditIcon = item.icon;
+                          return (
+                            <div key={item.label} className="flex items-center gap-4">
+                              <div className={isDark ? "z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#222222] text-white" : "z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-slate-700"}>
+                                <AuditIcon className="h-4 w-4" />
+                              </div>
+                              <div className={isDark ? "min-w-0 flex-1 border-b border-white/10 pb-4" : "min-w-0 flex-1 border-b border-slate-100 pb-4"}>
+                                <p className={isDark ? "text-sm font-semibold text-white" : "text-sm font-semibold text-slate-900"}>{item.label}</p>
+                                <p className={isDark ? "mt-1 text-xs text-white/50" : "mt-1 text-xs text-slate-500"}>{item.detail}</p>
+                              </div>
+                              <Check className={isDark ? "h-4 w-4 shrink-0 text-emerald-300" : "h-4 w-4 shrink-0 text-emerald-600"} />
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <footer className="flex items-center justify-center gap-2 pt-2" aria-label="Slide progress">
+                  {analyticsTabs.map((tab, index) => (
+                    <span
+                      key={tab}
+                      className={index === analyticsTabs.indexOf(activeAnalyticsTab)
+                        ? isDark ? "h-1.5 w-10 rounded-full bg-white" : "h-1.5 w-10 rounded-full bg-slate-800"
+                        : isDark ? "h-1.5 w-4 rounded-full bg-white/25" : "h-1.5 w-4 rounded-full bg-slate-300"}
+                    />
+                  ))}
+                </footer>
               </div>
-              <div className={`text-4xl font-extrabold tracking-tight mb-1 ${
-                isDark ? "text-white" : "text-slate-900"
-              }`}>{t.analytics.kpi1Val}</div>
-              <div className={`text-sm font-semibold mb-1 ${isDark ? "text-[#F4F4F5]" : "text-slate-700"}`}>{t.analytics.kpi1Title}</div>
-              <p className={`text-xs ${isDark ? "text-[#E4E4E7]" : "text-slate-500"}`}>{t.analytics.kpi1Desc}</p>
-            </ScrollFadeCard>
-
-            {/* KPI 2 */}
-            <ScrollFadeCard 
-              className={`p-7 rounded-3xl border shadow-xs hover:shadow-md hover:-translate-y-1 transition-all ${
-                isDark ? "bg-[#222222] border-[#444444] text-white" : "bg-white border-slate-200/90 text-slate-900 shadow-xs"
-              }`}
-            >
-              <div className={`w-10 h-10 rounded-2xl flex items-center justify-center mb-4 font-bold ${
-                isDark ? "bg-[var(--cards)] text-white border border-[#444444]" : "bg-slate-100 text-slate-800 border border-slate-200/60"
-              }`}>
-                <Box className="w-5 h-5" />
-              </div>
-              <div className={`text-4xl font-extrabold tracking-tight mb-1 ${
-                isDark ? "text-white" : "text-slate-900"
-              }`}>{t.analytics.kpi2Val}</div>
-              <div className={`text-sm font-semibold mb-1 ${isDark ? "text-[#F4F4F5]" : "text-slate-700"}`}>{t.analytics.kpi2Title}</div>
-              <p className={`text-xs ${isDark ? "text-[#E4E4E7]" : "text-slate-500"}`}>{t.analytics.kpi2Desc}</p>
-            </ScrollFadeCard>
-
-            {/* KPI 3 */}
-            <ScrollFadeCard 
-              className={`p-7 rounded-3xl border shadow-xs hover:shadow-md hover:-translate-y-1 transition-all ${
-                isDark ? "bg-[#222222] border-[#444444] text-white" : "bg-white border-slate-200/90 text-slate-900 shadow-xs"
-              }`}
-            >
-              <div className={`w-10 h-10 rounded-2xl flex items-center justify-center mb-4 font-bold ${
-                isDark ? "bg-[var(--cards)] text-white border border-[#444444]" : "bg-slate-100 text-slate-800 border border-slate-200/60"
-              }`}>
-                <Activity className="w-5 h-5" />
-              </div>
-              <div className={`text-4xl font-extrabold tracking-tight mb-1 ${
-                isDark ? "text-white" : "text-slate-900"
-              }`}>{t.analytics.kpi3Val}</div>
-              <div className={`text-sm font-semibold mb-1 ${isDark ? "text-[#F4F4F5]" : "text-slate-700"}`}>{t.analytics.kpi3Title}</div>
-              <p className={`text-xs ${isDark ? "text-[#E4E4E7]" : "text-slate-500"}`}>{t.analytics.kpi3Desc}</p>
-            </ScrollFadeCard>
-
-            {/* KPI 4 */}
-            <ScrollFadeCard 
-              className={`p-7 rounded-3xl border shadow-xs hover:shadow-md hover:-translate-y-1 transition-all ${
-                isDark ? "bg-[#222222] border-[#444444] text-white" : "bg-white border-slate-200/90 text-slate-900 shadow-xs"
-              }`}
-            >
-              <div className={`w-10 h-10 rounded-2xl flex items-center justify-center mb-4 font-bold ${
-                isDark ? "bg-[var(--cards)] text-white border border-[#444444]" : "bg-slate-100 text-slate-800 border border-slate-200/60"
-              }`}>
-                <Clock className="w-5 h-5" />
-              </div>
-              <div className={`text-4xl font-extrabold tracking-tight mb-1 ${
-                isDark ? "text-white" : "text-slate-900"
-              }`}>{t.analytics.kpi4Val}</div>
-              <div className={`text-sm font-semibold mb-1 ${isDark ? "text-[#F4F4F5]" : "text-slate-700"}`}>{t.analytics.kpi4Title}</div>
-              <p className={`text-xs ${isDark ? "text-[#E4E4E7]" : "text-slate-500"}`}>{t.analytics.kpi4Desc}</p>
-            </ScrollFadeCard>
-          </div>
-
-          {/* Interactive Deep Analytics Breakdown */}
-          <ScrollFadeCard 
-            className={`rounded-3xl p-6 sm:p-9 border transition-all ${
-              isDark ? "bg-[#222222] border-[#444444] text-white shadow-xs" : "bg-white border-slate-200/90 text-slate-900 shadow-xs"
-            }`}
-          >
-            <div className={`flex flex-col sm:flex-row items-start sm:items-center justify-between pb-6 border-b gap-4 ${
-              isDark ? "border-[#444444]" : "border-slate-100"
-            }`}>
-              <div>
-                <h3 className={`text-xl font-bold ${isDark ? "text-white" : "text-slate-900"}`}>{t.analytics.breakdownTitle}</h3>
-                <p className={`text-xs mt-0.5 ${isDark ? "text-[var(--text-muted)]" : "text-slate-500"}`}>{t.analytics.breakdownSub}</p>
-              </div>
-
-              {/* Tab Selector */}
-              <div className={`flex items-center gap-1.5 p-1 rounded-2xl border shadow-xs ${
-                isDark ? "bg-[#2C2C2C] border-[#444444]" : "bg-slate-100/80 border-slate-200/80"
-              }`}>
-                {(["overview", "warehouse", "datacenter", "audit"] as const).map((tab) => (
-                  <button
-                    key={tab}
-                    onClick={() => setActiveAnalyticsTab(tab)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
-                      activeAnalyticsTab === tab
-                        ? isDark ? "bg-[#383838] text-white shadow-xs border border-[#444444]" : "bg-white text-slate-900 shadow-xs"
-                        : isDark
-                        ? "text-[var(--text-muted)] hover:text-white"
-                        : "text-slate-500 hover:text-slate-800"
-                    }`}
-                  >
-                    {t.analytics.tabs[tab]}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Progress Bars & Metric Distribution (Cohesive theme, no multi-color carnival) */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 pt-6">
-              {activeAnalyticsTab === "overview" && (
-                <>
-                  <div>
-                    <div className="flex justify-between text-xs font-semibold mb-1.5">
-                      <span className={`flex items-center gap-1.5 ${isDark ? "text-[#F4F4F5]" : "text-slate-700"}`}>
-                        <Building2 className="w-3.5 h-3.5 text-[var(--text-muted)]" /> {t.analytics.overview.bkkTitle}
-                      </span>
-                      <span className={`font-bold ${isDark ? "text-white" : "text-slate-900"}`}>48%</span>
-                    </div>
-                    <div className={`h-2.5 w-full rounded-full overflow-hidden ${isDark ? "bg-[var(--cards)]" : "bg-slate-100"}`}>
-                      <div className="h-full bg-gradient-to-r from-indigo-600 to-indigo-400 rounded-full w-[48%]" />
-                    </div>
-                    <span className={`text-[11px] mt-1 block ${isDark ? "text-[var(--text-muted)]" : "text-slate-400"}`}>{t.analytics.overview.bkkSub}</span>
-                  </div>
-
-                  <div>
-                    <div className="flex justify-between text-xs font-semibold mb-1.5">
-                      <span className={`flex items-center gap-1.5 ${isDark ? "text-[#F4F4F5]" : "text-slate-700"}`}>
-                        <Building2 className="w-3.5 h-3.5 text-[var(--text-muted)]" /> {t.analytics.overview.cnxTitle}
-                      </span>
-                      <span className={`font-bold ${isDark ? "text-white" : "text-slate-900"}`}>28%</span>
-                    </div>
-                    <div className={`h-2.5 w-full rounded-full overflow-hidden ${isDark ? "bg-[var(--cards)]" : "bg-slate-100"}`}>
-                      <div className="h-full bg-gradient-to-r from-indigo-600 to-indigo-400 rounded-full w-[28%]" />
-                    </div>
-                    <span className={`text-[11px] mt-1 block ${isDark ? "text-[var(--text-muted)]" : "text-slate-400"}`}>{t.analytics.overview.cnxSub}</span>
-                  </div>
-
-                  <div>
-                    <div className="flex justify-between text-xs font-semibold mb-1.5">
-                      <span className={`flex items-center gap-1.5 ${isDark ? "text-[#F4F4F5]" : "text-slate-700"}`}>
-                        <Building2 className="w-3.5 h-3.5 text-[var(--text-muted)]" /> {t.analytics.overview.hdyTitle}
-                      </span>
-                      <span className={`font-bold ${isDark ? "text-white" : "text-slate-900"}`}>18%</span>
-                    </div>
-                    <div className={`h-2.5 w-full rounded-full overflow-hidden ${isDark ? "bg-[var(--cards)]" : "bg-slate-100"}`}>
-                      <div className="h-full bg-gradient-to-r from-indigo-600 to-indigo-400 rounded-full w-[18%]" />
-                    </div>
-                    <span className={`text-[11px] mt-1 block ${isDark ? "text-[var(--text-muted)]" : "text-slate-400"}`}>{t.analytics.overview.hdySub}</span>
-                  </div>
-
-                  <div>
-                    <div className="flex justify-between text-xs font-semibold mb-1.5">
-                      <span className={`flex items-center gap-1.5 ${isDark ? "text-[#F4F4F5]" : "text-slate-700"}`}>
-                        <Building2 className="w-3.5 h-3.5 text-[var(--text-muted)]" /> {t.analytics.overview.eecTitle}
-                      </span>
-                      <span className={`font-bold ${isDark ? "text-white" : "text-slate-900"}`}>6%</span>
-                    </div>
-                    <div className={`h-2.5 w-full rounded-full overflow-hidden ${isDark ? "bg-[var(--cards)]" : "bg-slate-100"}`}>
-                      <div className="h-full bg-gradient-to-r from-indigo-600 to-indigo-400 rounded-full w-[6%]" />
-                    </div>
-                    <span className={`text-[11px] mt-1 block ${isDark ? "text-[var(--text-muted)]" : "text-slate-400"}`}>{t.analytics.overview.eecSub}</span>
-                  </div>
-                </>
-              )}
-
-              {activeAnalyticsTab === "warehouse" && (
-                <>
-                  <div>
-                    <div className="flex justify-between text-xs font-semibold mb-1.5">
-                      <span className={`flex items-center gap-1.5 ${isDark ? "text-[#F4F4F5]" : "text-slate-700"}`}>
-                        <Box className="w-3.5 h-3.5 text-[var(--text-muted)]" /> {t.analytics.warehouse.fmcgTitle}
-                      </span>
-                      <span className={`font-bold ${isDark ? "text-white" : "text-slate-900"}`}>44%</span>
-                    </div>
-                    <div className={`h-2.5 w-full rounded-full overflow-hidden ${isDark ? "bg-[var(--cards)]" : "bg-slate-100"}`}>
-                      <div className="h-full bg-gradient-to-r from-indigo-600 to-indigo-400 rounded-full w-[44%]" />
-                    </div>
-                    <span className={`text-[11px] mt-1 block ${isDark ? "text-[var(--text-muted)]" : "text-slate-400"}`}>{t.analytics.warehouse.fmcgSub}</span>
-                  </div>
-
-                  <div>
-                    <div className="flex justify-between text-xs font-semibold mb-1.5">
-                      <span className={`flex items-center gap-1.5 ${isDark ? "text-[#F4F4F5]" : "text-slate-700"}`}>
-                        <Box className="w-3.5 h-3.5 text-[var(--text-muted)]" /> {t.analytics.warehouse.machineryTitle}
-                      </span>
-                      <span className={`font-bold ${isDark ? "text-white" : "text-slate-900"}`}>28%</span>
-                    </div>
-                    <div className={`h-2.5 w-full rounded-full overflow-hidden ${isDark ? "bg-[var(--cards)]" : "bg-slate-100"}`}>
-                      <div className="h-full bg-gradient-to-r from-indigo-600 to-indigo-400 rounded-full w-[28%]" />
-                    </div>
-                    <span className={`text-[11px] mt-1 block ${isDark ? "text-[var(--text-muted)]" : "text-slate-400"}`}>{t.analytics.warehouse.machinerySub}</span>
-                  </div>
-
-                  <div>
-                    <div className="flex justify-between text-xs font-semibold mb-1.5">
-                      <span className={`flex items-center gap-1.5 ${isDark ? "text-[#F4F4F5]" : "text-slate-700"}`}>
-                        <Box className="w-3.5 h-3.5 text-[var(--text-muted)]" /> {t.analytics.warehouse.techTitle}
-                      </span>
-                      <span className={`font-bold ${isDark ? "text-white" : "text-slate-900"}`}>20%</span>
-                    </div>
-                    <div className={`h-2.5 w-full rounded-full overflow-hidden ${isDark ? "bg-[var(--cards)]" : "bg-slate-100"}`}>
-                      <div className="h-full bg-gradient-to-r from-indigo-600 to-indigo-400 rounded-full w-[20%]" />
-                    </div>
-                    <span className={`text-[11px] mt-1 block ${isDark ? "text-[var(--text-muted)]" : "text-slate-400"}`}>{t.analytics.warehouse.techSub}</span>
-                  </div>
-
-                  <div>
-                    <div className="flex justify-between text-xs font-semibold mb-1.5">
-                      <span className={`flex items-center gap-1.5 ${isDark ? "text-[#F4F4F5]" : "text-slate-700"}`}>
-                        <Box className="w-3.5 h-3.5 text-[var(--text-muted)]" /> {t.analytics.warehouse.transitTitle}
-                      </span>
-                      <span className={`font-bold ${isDark ? "text-white" : "text-slate-900"}`}>8%</span>
-                    </div>
-                    <div className={`h-2.5 w-full rounded-full overflow-hidden ${isDark ? "bg-[var(--cards)]" : "bg-slate-100"}`}>
-                      <div className="h-full bg-gradient-to-r from-indigo-600 to-indigo-400 rounded-full w-[8%]" />
-                    </div>
-                    <span className={`text-[11px] mt-1 block ${isDark ? "text-[var(--text-muted)]" : "text-slate-400"}`}>{t.analytics.warehouse.transitSub}</span>
-                  </div>
-                </>
-              )}
-
-              {activeAnalyticsTab === "datacenter" && (
-                <>
-                  <div>
-                    <div className="flex justify-between text-xs font-semibold mb-1.5">
-                      <span className={`flex items-center gap-1.5 ${isDark ? "text-[#F4F4F5]" : "text-slate-700"}`}>
-                        <Database className="w-3.5 h-3.5 text-[var(--text-muted)]" /> {t.analytics.datacenter.activeTitle}
-                      </span>
-                      <span className={`font-bold ${isDark ? "text-white" : "text-slate-900"}`}>76%</span>
-                    </div>
-                    <div className={`h-2.5 w-full rounded-full overflow-hidden ${isDark ? "bg-[var(--cards)]" : "bg-slate-100"}`}>
-                      <div className="h-full bg-gradient-to-r from-indigo-600 to-indigo-400 rounded-full w-[76%]" />
-                    </div>
-                    <span className={`text-[11px] mt-1 block ${isDark ? "text-[var(--text-muted)]" : "text-slate-400"}`}>{t.analytics.datacenter.activeSub}</span>
-                  </div>
-
-                  <div>
-                    <div className="flex justify-between text-xs font-semibold mb-1.5">
-                      <span className={`flex items-center gap-1.5 ${isDark ? "text-[#F4F4F5]" : "text-slate-700"}`}>
-                        <Database className="w-3.5 h-3.5 text-[var(--text-muted)]" /> {t.analytics.datacenter.settleTitle}
-                      </span>
-                      <span className={`font-bold ${isDark ? "text-white" : "text-slate-900"}`}>14%</span>
-                    </div>
-                    <div className={`h-2.5 w-full rounded-full overflow-hidden ${isDark ? "bg-[var(--cards)]" : "bg-slate-100"}`}>
-                      <div className="h-full bg-gradient-to-r from-indigo-600 to-indigo-400 rounded-full w-[14%]" />
-                    </div>
-                    <span className={`text-[11px] mt-1 block ${isDark ? "text-[var(--text-muted)]" : "text-slate-400"}`}>{t.analytics.datacenter.settleSub}</span>
-                  </div>
-
-                  <div>
-                    <div className="flex justify-between text-xs font-semibold mb-1.5">
-                      <span className={`flex items-center gap-1.5 ${isDark ? "text-[#F4F4F5]" : "text-slate-700"}`}>
-                        <Database className="w-3.5 h-3.5 text-[var(--text-muted)]" /> {t.analytics.datacenter.reminderTitle}
-                      </span>
-                      <span className={`font-bold ${isDark ? "text-white" : "text-slate-900"}`}>7%</span>
-                    </div>
-                    <div className={`h-2.5 w-full rounded-full overflow-hidden ${isDark ? "bg-[var(--cards)]" : "bg-slate-100"}`}>
-                      <div className="h-full bg-gradient-to-r from-indigo-600 to-indigo-400 rounded-full w-[7%]" />
-                    </div>
-                    <span className={`text-[11px] mt-1 block ${isDark ? "text-[var(--text-muted)]" : "text-slate-400"}`}>{t.analytics.datacenter.reminderSub}</span>
-                  </div>
-
-                  <div>
-                    <div className="flex justify-between text-xs font-semibold mb-1.5">
-                      <span className={`flex items-center gap-1.5 ${isDark ? "text-[#F4F4F5]" : "text-slate-700"}`}>
-                        <Database className="w-3.5 h-3.5 text-[var(--text-muted)]" /> {t.analytics.datacenter.recoveryTitle}
-                      </span>
-                      <span className={`font-bold ${isDark ? "text-white" : "text-slate-900"}`}>3%</span>
-                    </div>
-                    <div className={`h-2.5 w-full rounded-full overflow-hidden ${isDark ? "bg-[var(--cards)]" : "bg-slate-100"}`}>
-                      <div className="h-full bg-gradient-to-r from-indigo-600 to-indigo-400 rounded-full w-[3%]" />
-                    </div>
-                    <span className={`text-[11px] mt-1 block ${isDark ? "text-[var(--text-muted)]" : "text-slate-400"}`}>{t.analytics.datacenter.recoverySub}</span>
-                  </div>
-                </>
-              )}
-
-              {activeAnalyticsTab === "audit" && (
-                <>
-                  <div>
-                    <div className="flex justify-between text-xs font-semibold mb-1.5">
-                      <span className={`flex items-center gap-1.5 ${isDark ? "text-[#F4F4F5]" : "text-slate-700"}`}>
-                        <ShieldCheck className="w-3.5 h-3.5 text-[var(--text-muted)]" /> {t.analytics.audit.ledgerTitle}
-                      </span>
-                      <span className={`font-bold ${isDark ? "text-white" : "text-slate-900"}`}>100%</span>
-                    </div>
-                    <div className={`h-2.5 w-full rounded-full overflow-hidden ${isDark ? "bg-[var(--cards)]" : "bg-slate-100"}`}>
-                      <div className="h-full bg-gradient-to-r from-indigo-600 to-indigo-400 rounded-full w-[100%]" />
-                    </div>
-                    <span className={`text-[11px] mt-1 block ${isDark ? "text-[var(--text-muted)]" : "text-slate-400"}`}>{t.analytics.audit.ledgerSub}</span>
-                  </div>
-
-                  <div>
-                    <div className="flex justify-between text-xs font-semibold mb-1.5">
-                      <span className={`flex items-center gap-1.5 ${isDark ? "text-[#F4F4F5]" : "text-slate-700"}`}>
-                        <FileText className="w-3.5 h-3.5 text-[var(--text-muted)]" /> {t.analytics.audit.etaxTitle}
-                      </span>
-                      <span className={`font-bold ${isDark ? "text-white" : "text-slate-900"}`}>99.4%</span>
-                    </div>
-                    <div className={`h-2.5 w-full rounded-full overflow-hidden ${isDark ? "bg-[var(--cards)]" : "bg-slate-100"}`}>
-                      <div className="h-full bg-gradient-to-r from-indigo-600 to-indigo-400 rounded-full w-[99%]" />
-                    </div>
-                    <span className={`text-[11px] mt-1 block ${isDark ? "text-[var(--text-muted)]" : "text-slate-400"}`}>{t.analytics.audit.etaxSub}</span>
-                  </div>
-
-                  <div>
-                    <div className="flex justify-between text-xs font-semibold mb-1.5">
-                      <span className={`flex items-center gap-1.5 ${isDark ? "text-[#F4F4F5]" : "text-slate-700"}`}>
-                        <Lock className="w-3.5 h-3.5 text-[var(--text-muted)]" /> {t.analytics.audit.cryptoTitle}
-                      </span>
-                      <span className={`font-bold ${isDark ? "text-white" : "text-slate-900"}`}>100%</span>
-                    </div>
-                    <div className={`h-2.5 w-full rounded-full overflow-hidden ${isDark ? "bg-[var(--cards)]" : "bg-slate-100"}`}>
-                      <div className="h-full bg-gradient-to-r from-indigo-600 to-indigo-400 rounded-full w-[100%]" />
-                    </div>
-                    <span className={`text-[11px] mt-1 block ${isDark ? "text-[var(--text-muted)]" : "text-slate-400"}`}>{t.analytics.audit.cryptoSub}</span>
-                  </div>
-
-                  <div>
-                    <div className="flex justify-between text-xs font-semibold mb-1.5">
-                      <span className={`flex items-center gap-1.5 ${isDark ? "text-[#F4F4F5]" : "text-slate-700"}`}>
-                        <CreditCard className="w-3.5 h-3.5 text-[var(--text-muted)]" /> {t.analytics.audit.bankTitle}
-                      </span>
-                      <span className={`font-bold ${isDark ? "text-white" : "text-slate-900"}`}>98.9%</span>
-                    </div>
-                    <div className={`h-2.5 w-full rounded-full overflow-hidden ${isDark ? "bg-[var(--cards)]" : "bg-slate-100"}`}>
-                      <div className="h-full bg-gradient-to-r from-indigo-600 to-indigo-400 rounded-full w-[98%]" />
-                    </div>
-                    <span className={`text-[11px] mt-1 block ${isDark ? "text-[var(--text-muted)]" : "text-slate-400"}`}>{t.analytics.audit.bankSub}</span>
-                  </div>
-                </>
-              )}
-            </div>
-          </ScrollFadeCard>
+            </motion.div>
+          </AnimatePresence>
         </div>
       </section>
       </div>
-
-      {/* ========================================================= */}
       {/* 4. FEATURES BENTO GRID                                    */}
       {/* ========================================================= */}
-      <section id="features" className="landing-snap-panel landing-snap-panel--heading min-h-svh pt-32 md:pt-44 pb-20 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8" data-landing-snap-stop data-landing-snap-name="features">
+      <section id="features" className="min-h-svh pt-32 md:pt-44 pb-20 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center max-w-3xl mx-auto mb-12">
           <motion.h2 
             initial={{ opacity: 0, y: 32 }}
@@ -1383,7 +1194,7 @@ export default function DawhLandingPage() {
       {/* ========================================================= */}
       {/* 5. FAQ SECTION (Accordion)                                */}
       {/* ========================================================= */}
-      <section id="faq" className="landing-snap-panel landing-snap-panel--heading min-h-svh pt-32 md:pt-44 pb-24 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8" data-landing-snap-stop data-landing-snap-name="faq">
+      <section id="faq" className="min-h-svh pt-32 md:pt-44 pb-24 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center mb-16">
           <motion.h2 
             initial={{ opacity: 0, y: 32 }}
@@ -1458,7 +1269,7 @@ export default function DawhLandingPage() {
       {/* ========================================================= */}
       {/* 6. FINAL CTA BANNER                                       */}
       {/* ========================================================= */}
-      <section className="landing-snap-panel landing-snap-panel--closing min-h-svh flex flex-col pt-[12vh] px-4 sm:px-6 lg:px-8" data-landing-snap-stop data-landing-snap-name="closing">
+      <section className="min-h-svh flex flex-col pt-[12vh] px-4 sm:px-6 lg:px-8">
         <div className="w-full max-w-6xl mx-auto">
         {/* Large Rounded CTA Banner (Reduced by 1/8, half spacing & half shadow) */}
         <motion.div 
@@ -1466,11 +1277,15 @@ export default function DawhLandingPage() {
           whileInView={{ opacity: 1, y: 0, scale: 1 }}
           viewport={{ once: true }}
           transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
-          className="relative rounded-[32px] sm:rounded-[42px] bg-[var(--accent)] text-[var(--accent-foreground)] p-7 sm:p-14 overflow-hidden shadow-xl"
+          className={`relative overflow-hidden rounded-[32px] p-7 sm:rounded-[42px] sm:p-14 ${
+            isDark
+              ? "border border-[#444444] bg-[#383838] text-white shadow-[0_24px_70px_-30px_rgba(0,0,0,0.45)]"
+              : "bg-[var(--accent)] text-[var(--accent-foreground)] shadow-xl"
+          }`}
         >
           {/* Ambient Glowing Blobs */}
-          <div className="absolute -top-20 -right-20 w-80 h-80 bg-[var(--accent-foreground)]/10 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute -bottom-20 -left-20 w-80 h-80 bg-[var(--accent-foreground)]/10 rounded-full blur-3xl pointer-events-none" />
+          <div className={`pointer-events-none absolute -right-20 -top-20 h-80 w-80 rounded-full blur-3xl ${isDark ? "bg-white/[0.035]" : "bg-[var(--accent-foreground)]/10"}`} />
+          <div className={`pointer-events-none absolute -bottom-20 -left-20 h-80 w-80 rounded-full blur-3xl ${isDark ? "bg-white/[0.035]" : "bg-[var(--accent-foreground)]/10"}`} />
 
           <div className="relative z-10 max-w-2xl mx-auto text-center">
             <h2 className="text-2xl sm:text-4xl md:text-5xl font-extrabold tracking-tight mb-5 leading-tight">
@@ -1614,10 +1429,10 @@ export default function DawhLandingPage() {
       </section>
 
       {/* Bottom-Right Floating Island: Theme & Language Buttons (Lighter Elevated Island) */}
-      <div className={`fixed bottom-5 sm:bottom-6 right-5 sm:right-6 z-50 flex items-center gap-1 p-1.5 rounded-full backdrop-blur-xl border shadow-xl transition-all ${
+      <div className={`fixed bottom-5 sm:bottom-6 right-5 sm:right-6 z-50 flex items-center gap-1 p-1.5 rounded-full backdrop-blur-xl shadow-xl transition-all ${
         isDark
-          ? "bg-[var(--cards)]/95 border-[#444444] text-white shadow-black/40 hover:border-[#444444]"
-          : "bg-white/95 border-slate-200 text-slate-800 shadow-slate-300/40 hover:border-slate-300"
+          ? "bg-[var(--cards)]/95 border border-[#444444] text-white shadow-black/40 hover:border-[#444444]"
+          : "bg-white/95 border border-slate-200 text-slate-800 shadow-slate-300/40"
       }`}>
         {/* Theme Button */}
         <button
@@ -1651,6 +1466,7 @@ export default function DawhLandingPage() {
           <Globe className={`w-4 h-4 ${isDark ? "text-white" : "text-slate-800"}`} />
           <span className={`font-medium ${isDark ? "text-white" : "text-slate-900"}`}>{appLang}</span>
         </button>
+      </div>
       </div>
     </div>
   );

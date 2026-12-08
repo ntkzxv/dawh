@@ -21,8 +21,14 @@ const ThemeContext = createContext<ThemeContextType>({
   setTheme: () => {},
 });
 
-export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>("dark");
+export function ThemeProvider({
+  children,
+  initialTheme,
+}: {
+  children: React.ReactNode;
+  initialTheme: Theme;
+}) {
+  const [theme, setThemeState] = useState<Theme>(initialTheme);
 
   const tokens = useMemo(() => getThemeTokens(theme), [theme]);
 
@@ -52,17 +58,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    // 1. Load saved theme from localStorage
-    const savedTheme = (
-      localStorage.getItem(THEME_STORAGE_KEY) ||
-      localStorage.getItem("app_theme")
-    ) as Theme | null;
-
-    const initialTheme: Theme = savedTheme === "light" ? "light" : "dark";
-    let active = true;
-    queueMicrotask(() => {
-      if (active) setThemeState(initialTheme);
-    });
+    // The server-provided cookie value is already the initial React state.
+    // Do not re-read localStorage here: doing so can override the server theme
+    // after the first paint and recreate the theme flash.
     applyTheme(initialTheme);
 
     // 2. Sync across tabs
@@ -76,7 +74,6 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
     window.addEventListener("storage", handleStorageChange);
     return () => {
-      active = false;
       window.removeEventListener("storage", handleStorageChange);
     };
   }, [applyTheme]);

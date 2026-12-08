@@ -17,6 +17,7 @@ import { useTheme } from "@/context/ThemeContext";
 import { useLoading } from "@/components/loading_screen";
 import { ProfileGuardModal } from "@/components/auth";
 import { UseAccountMenuReturn } from "@/hooks/useAccountMenu";
+import { SkeletonBox } from "@/components/loading_screen/SkeletonLoading";
 
 // ─────────────────────────────────────────────────────────
 // Props
@@ -40,6 +41,8 @@ export interface DropdownMenuProps extends UseAccountMenuReturn {
   redLogoutInLight?: boolean;
   /** Close the menu after changing a preference. */
   closeOnPreferenceChange?: boolean;
+  /** Hide the outline around the account avatar. */
+  showAvatarBorder?: boolean;
 }
 
 // ─────────────────────────────────────────────────────────
@@ -53,10 +56,10 @@ export default function DropdownMenu({
   settingsPath,
   redLogoutInLight = false,
   closeOnPreferenceChange = false,
+  showAvatarBorder = false,
   // ── from useAccountMenu ──
   profile,
   fullName,
-  initials,
   accountSubtitle,
   isAdmin,
   isProfileLoaded,
@@ -106,21 +109,18 @@ export default function DropdownMenu({
   // ── Avatar skeleton / image / monogram ──
   const avatarContent = (size: "sm" | "md") => {
     const dim = size === "md" ? "w-10 h-10" : "w-[38px] h-[38px]";
-    const textSize = size === "md" ? "text-sm" : "text-[14px]";
     const borderCls = isLight
-      ? "bg-white border-slate-300 text-[#222222]"
-      : "bg-[#2C2C2C] border-[#444444] text-[#FFFFFF]";
+      ? `bg-white text-[#222222] ${showAvatarBorder ? "border-slate-300" : ""}`
+      : `bg-[#2C2C2C] text-[#FFFFFF] ${showAvatarBorder ? "border-[#444444]" : ""}`;
     return (
-      <div className={`flex items-center justify-center ${dim} rounded-full shrink-0 border overflow-hidden ${borderCls}`}>
+      <div className={`flex items-center justify-center ${dim} rounded-full shrink-0 overflow-hidden ${showAvatarBorder ? "border" : ""} ${borderCls}`}>
         {mounted && profile.avatar_url ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={profile.avatar_url} alt={fullName || "User"} className="w-full h-full object-cover" />
         ) : mounted && (isProfileLoaded || fullName) ? (
-          <span className={`font-bold ${textSize}`} suppressHydrationWarning>
-            {initials || "U"}
-          </span>
+          <User size={size === "md" ? 19 : 18} aria-hidden="true" />
         ) : (
-          <div className={`w-full h-full rounded-full animate-pulse ${isLight ? "bg-slate-200" : "bg-[#383838]"}`} />
+          <SkeletonBox className="size-full rounded-full" />
         )}
       </div>
     );

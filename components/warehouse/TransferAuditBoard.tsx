@@ -59,9 +59,9 @@ export default function TransferAuditBoard() {
     data: transferData,
     loading: transfersLoading,
     error: transferError,
-  } = useRemote(loadTransfers);
+  } = useRemote(loadTransfers, { resetDataOnLoadChange: true });
 
-  const pageLoading = accountLoading || transfersLoading;
+  const pageLoading = (accountLoading && !account?.me) || (transfersLoading && !transferData);
 
   const transfers = transferData?.items ?? [];
   const summary = transferData?.summary;
@@ -127,7 +127,7 @@ export default function TransferAuditBoard() {
             value={summary?.total}
             detail={isThai ? "รายการที่ผู้ใช้มีสิทธิ์ดู" : "Transfers in your access scope"}
             isLight={isLight}
-            loading={transfersLoading}
+            loading={pageLoading}
           />
           <MetricCard
             icon={<Check size={16} />}
@@ -135,7 +135,7 @@ export default function TransferAuditBoard() {
             value={summary ? summary.total - summary.reversedTotal : undefined}
             detail={isThai ? "โอนและปรับยอดคลังแล้ว" : "Posted to both warehouses"}
             isLight={isLight}
-            loading={transfersLoading}
+            loading={pageLoading}
             tone="success"
           />
           <MetricCard
@@ -144,7 +144,7 @@ export default function TransferAuditBoard() {
             value={summary?.reversedTotal}
             detail={isThai ? "เก็บรายการเดิมไว้ในประวัติ" : "Original transfer retained in history"}
             isLight={isLight}
-            loading={transfersLoading}
+            loading={pageLoading}
             tone="warning"
           />
           <MetricCard
@@ -153,7 +153,7 @@ export default function TransferAuditBoard() {
             value={summary?.monthTotal}
             detail={isThai ? "อ้างอิงวันที่บันทึก" : "Based on posting date"}
             isLight={isLight}
-            loading={transfersLoading}
+            loading={pageLoading}
           />
         </section>
 
@@ -243,7 +243,7 @@ export default function TransferAuditBoard() {
               )}
             </div>
           </div>
-            {transfersLoading ? (
+            {pageLoading ? (
               <div className={`space-y-3 rounded-xl border p-4 ${isLight ? "border-[#E4E4E7] bg-white" : "border-[#444444] bg-[#383838]"}`}>
                 {[0, 1, 2, 3].map((item) => <SkeletonBox key={item} className="h-11 rounded-lg" />)}
               </div>

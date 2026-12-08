@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback } from "react";
 import { Banknote } from "lucide-react";
 import DataTable, { dataTableFrameClassName, type DataTableColumn } from "@/components/common/DataTable";
-import { SkeletonStatCard } from "@/components/loading_screen/SkeletonLoading";
+import { SkeletonBox, SkeletonStatCard } from "@/components/loading_screen/SkeletonLoading";
 import { day, kindLabel } from "@/components/sales/ar/ArLists";
 import SalesPageFrame from "@/components/sales/SalesPageFrame";
 import { TableFrame } from "@/components/sales/SalesUi";
@@ -19,6 +19,7 @@ export default function ArOverviewPage() {
   const isLight = useTheme().theme === "light";
   const load = useCallback((signal: AbortSignal) => salesApi.arOverview(signal), []);
   const { data, loading, error } = useRemote<ArOverview>(load);
+  const waitingForData = loading && !data;
   const stats = data && [
     { label: isThai ? "สัญญาผ่อนที่เปิดอยู่" : "Open contracts", value: String(data.open_contracts), href: "/sales/ar/contracts" },
     { label: isThai ? "ยอดค้างชำระรวม" : "Total outstanding", value: baht(data.outstanding), href: "/sales/ar/contracts" },
@@ -38,25 +39,25 @@ export default function ArOverviewPage() {
     <SalesPageFrame titleEn="Receivables overview" titleTh="ภาพรวมลูกหนี้">
       {error && <Notice tone="error">{error}</Notice>}
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {loading || !stats
+        {waitingForData
           ? Array.from({ length: 5 }).map((_, i) => <SkeletonStatCard key={i} />)
-          : stats.map((stat) => (
+          : stats?.map((stat) => (
               <Link key={stat.label} href={stat.href} className={`block space-y-4 p-5 transition-colors hover:opacity-90 ${dataTableFrameClassName(isLight)}`}>
                 <p className="text-sm font-semibold text-[var(--text-muted)]">{stat.label}</p>
                 <p className="font-mono text-2xl font-bold">{stat.value}</p>
               </Link>
-            ))}
+            )) ?? null}
       </section>
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-bold">{isThai ? "การชำระล่าสุด" : "Recent payments"}</h2>
-          <Link href="/sales/ar/payments" className="text-xs font-medium text-[var(--text-muted)] hover:underline">{isThai ? "ดูทั้งหมด" : "View all"}</Link>
+          {waitingForData ? <SkeletonBox className="h-4 w-16 rounded-md" /> : <Link href="/sales/ar/payments" className="text-xs font-medium text-[var(--text-muted)] hover:underline">{isThai ? "ดูทั้งหมด" : "View all"}</Link>}
         </div>
         <TableFrame>
           <DataTable
             columns={columns}
             data={data?.recent_payments ?? []}
-            isLoading={loading}
+            isLoading={waitingForData}
             keyExtractor={(row) => row.id}
             emptyIcon={<Banknote size={34} />}
             emptyTitle={isThai ? "ยังไม่มีการชำระเงิน" : "No payments yet."}

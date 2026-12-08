@@ -27,6 +27,7 @@ import {
   ReceivingContentSkeleton,
   ReceivingTabsSkeleton,
 } from "@/components/loading_screen/ReceivingPageSkeleton";
+import { SkeletonBox } from "@/components/loading_screen/SkeletonLoading";
 import {
   Empty,
   message,
@@ -264,6 +265,7 @@ export default function ReceiveScreen() {
         warehouses: activeReferences?.warehouses ?? data.warehouses,
       }
     : null;
+  const initialPageLoading = loading && !data;
   const formReferencesReady = activeStep === "po"
     ? !referencesLoading &&
       activeReferences?.suppliers !== undefined &&
@@ -544,10 +546,16 @@ export default function ReceiveScreen() {
       iconName="inbound"
     >
       <div className="flex flex-col gap-5">
-      {loading && !data ? (
+      {initialPageLoading ? (
         <ReceivingTabsSkeleton employeeOnly={account?.me?.role === "EMPLOYEE"} />
       ) : tabBar}
-      {account?.me && (
+      {initialPageLoading ? (
+        <div className="flex flex-wrap items-center gap-2" role="status" aria-label={isThai ? "กำลังโหลดหน้ารับสินค้า" : "Loading receiving page"}>
+          <SkeletonBox className="h-[38px] min-w-0 flex-1 rounded-md" />
+          <SkeletonBox className="h-[38px] w-[104px] rounded-md" />
+          <SkeletonBox className="h-[38px] w-36 rounded-md" />
+        </div>
+      ) : account?.me && (
         <div className="relative z-20 flex flex-wrap items-center gap-2">
           <SearchInput
             value={searchQuery}

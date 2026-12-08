@@ -4,7 +4,7 @@ import { timedPoolQuery } from "@/lib/core/http/request-timing";
 import { NotFoundError, ValidationError } from "@/lib/core/http/errors";
 import { id, requireRole, type Actor } from "@/lib/warehouse/core";
 import { isGlobalRole } from "@/lib/contracts/warehouse-policy";
-import { cursorPageResult, parseCursorPage } from "@/lib/warehouse/cursor-pagination";
+import { pageResult, parsePage } from "@/lib/warehouse/pagination";
 import { salesRoles } from "@/lib/sales/customers";
 import { bangkokToday } from "@/lib/sales/sales";
 
@@ -41,25 +41,35 @@ export async function arOverview(actor: Actor) {
 
 export async function listOverdue(actor: Actor, search: URLSearchParams) {
   requireRole(actor, salesRoles);
-  const { limit, cursor } = parseCursorPage(search);
+  const { page, limit, offset } = parsePage(search);
   const q = searchText(search);
-  const result = await timedPoolQuery<Record<string, unknown> & { id: number }>(
+  const filters = [isGlobalRole(actor.role), actor.branchIds, bangkokToday(), q];
+  const [count, result] = await Promise.all([
+    timedPoolQuery<{ total: number }>(
+      `SELECT COUNT(*)::integer AS total
+      FROM app.sale_installments i JOIN app.sales s ON s.id=i.sale_id JOIN app.customers c ON c.id=s.customer_id
+      WHERE s.cancelled_at IS NULL AND ($1::boolean OR s.branch_id=ANY($2::integer[]))
+        AND i.due_on < $3::date AND i.paid_amount < i.amount
+        AND ($4::text = '' OR s.record_no ILIKE '%' || $4 || '%' OR c.full_name ILIKE '%' || $4 || '%' OR c.phone ILIKE '%' || $4 || '%')`,
+      filters,
+    ),
+    timedPoolQuery<Record<string, unknown> & { id: number }>(
     `SELECT i.id,i.sale_id,s.record_no,s.customer_id,c.full_name AS customer_name,c.phone,i.seq,i.due_on,i.amount,i.paid_amount,
       ($3::date - i.due_on)::int AS days_overdue
     FROM app.sale_installments i JOIN app.sales s ON s.id=i.sale_id JOIN app.customers c ON c.id=s.customer_id
     WHERE s.cancelled_at IS NULL AND ($1::boolean OR s.branch_id=ANY($2::integer[]))
       AND i.due_on < $3::date AND i.paid_amount < i.amount
       AND ($4::text = '' OR s.record_no ILIKE '%' || $4 || '%' OR c.full_name ILIKE '%' || $4 || '%' OR c.phone ILIKE '%' || $4 || '%')
-      AND ($5::bigint IS NULL OR (i.due_on,i.id) > (SELECT x.due_on,x.id FROM app.sale_installments x WHERE x.id=$5))
-    ORDER BY i.due_on,i.id LIMIT $6`,
-    [isGlobalRole(actor.role), actor.branchIds, bangkokToday(), q, cursor?.parentId ?? null, limit + 1],
-  );
-  return cursorPageResult(result.rows, limit, (row) => ({ parentId: row.id }));
+    ORDER BY i.due_on,i.id LIMIT $5 OFFSET $6`,
+      [...filters, limit, offset],
+    ),
+  ]);
+  return pageResult(result.rows, count.rows[0].total, page, limit);
 }
 
 export async function listPayments(actor: Actor, search: URLSearchParams) {
   requireRole(actor, salesRoles);
-  const { limit, cursor } = parseCursorPage(search);
+  const { page, limit, offset } = parsePage(search);
   const q = searchText(search);
   const kind = search.get("kind") ?? "";
   if (kind && !paymentKinds.includes(kind))
@@ -68,7 +78,18 @@ export async function listPayments(actor: Actor, search: URLSearchParams) {
   const voided = search.get("includeVoided");
   if (voided != null && voided !== "true" && voided !== "false")
     throw new ValidationError({ includeVoided: "Use true or false." });
-  const result = await timedPoolQuery<Record<string, unknown> & { id: number }>(
+  const filters = [isGlobalRole(actor.role), actor.branchIds, kind, customerId, voided === "true", q];
+  const [count, result] = await Promise.all([
+    timedPoolQuery<{ total: number }>(
+      `SELECT COUNT(*)::integer AS total
+      FROM app.sale_payments p JOIN app.sales s ON s.id=p.sale_id JOIN app.customers c ON c.id=s.customer_id
+      WHERE ($1::boolean OR s.branch_id=ANY($2::integer[]))
+        AND ($3::text = '' OR p.kind=$3) AND ($4::integer IS NULL OR s.customer_id=$4)
+        AND ($5::boolean OR p.voided_at IS NULL)
+        AND ($6::text = '' OR p.record_no ILIKE '%' || $6 || '%' OR s.record_no ILIKE '%' || $6 || '%' OR c.full_name ILIKE '%' || $6 || '%' OR c.phone ILIKE '%' || $6 || '%')`,
+      filters,
+    ),
+    timedPoolQuery<Record<string, unknown> & { id: number }>(
     `SELECT p.id,p.record_no,p.kind,p.method,p.amount,p.paid_on,p.reference_no,p.voided_at,
       s.id AS sale_id,s.record_no AS sale_record_no,s.customer_id,c.full_name AS customer_name
     FROM app.sale_payments p JOIN app.sales s ON s.id=p.sale_id JOIN app.customers c ON c.id=s.customer_id
@@ -76,11 +97,11 @@ export async function listPayments(actor: Actor, search: URLSearchParams) {
       AND ($3::text = '' OR p.kind=$3) AND ($4::integer IS NULL OR s.customer_id=$4)
       AND ($5::boolean OR p.voided_at IS NULL)
       AND ($6::text = '' OR p.record_no ILIKE '%' || $6 || '%' OR s.record_no ILIKE '%' || $6 || '%' OR c.full_name ILIKE '%' || $6 || '%' OR c.phone ILIKE '%' || $6 || '%')
-      AND ($7::bigint IS NULL OR p.id < $7)
-    ORDER BY p.id DESC LIMIT $8`,
-    [isGlobalRole(actor.role), actor.branchIds, kind, customerId, voided === "true", q, cursor?.parentId ?? null, limit + 1],
-  );
-  return cursorPageResult(result.rows, limit, (row) => ({ parentId: row.id }));
+    ORDER BY p.id DESC LIMIT $7 OFFSET $8`,
+      [...filters, limit, offset],
+    ),
+  ]);
+  return pageResult(result.rows, count.rows[0].total, page, limit);
 }
 
 export async function getCustomerProfile(actor: Actor, customerId: number) {
