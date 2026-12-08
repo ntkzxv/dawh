@@ -25,7 +25,7 @@ export const methodLabel = (method: string, isThai: boolean) =>
 export const baht = (value: string) =>
   Number(value).toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-const typeLabel = (type: string, isThai: boolean) =>
+export const typeLabel = (type: string, isThai: boolean) =>
   type === "INSTALLMENT" ? (isThai ? "ผ่อนชำระ" : "Installment") : (isThai ? "เงินสด" : "Cash");
 export const statusLabel = (status: string, isThai: boolean) =>
   ({ PAID: isThai ? "ชำระแล้ว" : "Paid", PARTIAL: isThai ? "ชำระบางส่วน" : "Partial", OVERDUE: isThai ? "เกินกำหนด" : "Overdue", UPCOMING: isThai ? "ยังไม่ถึงกำหนด" : "Upcoming" })[status] ?? status;

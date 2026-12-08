@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   actor: vi.fn(), post: vi.fn(), reverse: vi.fn(), po: vi.fn(), carrier: vi.fn(),
 }));
 vi.mock("@/lib/auth/session", () => ({ requireSession: vi.fn() }));
+vi.mock("@/lib/modules/status", () => ({ requireModuleEnabled: vi.fn() }));
 vi.mock("@/lib/warehouse/core", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/warehouse/core")>(),
   getActor: mocks.actor,

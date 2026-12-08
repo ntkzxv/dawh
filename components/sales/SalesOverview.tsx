@@ -6,7 +6,7 @@ import { ArrowRight, FilePlus2, ReceiptText, Search, Users } from "lucide-react"
 import SalesPageFrame from "@/components/sales/SalesPageFrame";
 import { Card, LinkButton } from "@/components/sales/SalesUi";
 import { dataTableFrameClassName } from "@/components/common/DataTable";
-import { baht } from "@/components/sales/SalesTransactionsPage";
+import { baht, typeLabel } from "@/components/sales/SalesTransactionsPage";
 import { SkeletonBox } from "@/components/loading_screen/SkeletonLoading";
 import { useRemote } from "@/components/warehouse/Ui";
 import { salesApi } from "@/lib/api/sales";
@@ -18,6 +18,7 @@ export default function SalesOverview() {
   const isLight = theme === "light";
   const isThai = useAppLanguage() === "TH";
   const { data, loading } = useRemote(useCallback((signal: AbortSignal) => salesApi.arOverview(signal), []));
+  const { data: recent, loading: recentLoading } = useRemote(useCallback((signal: AbortSignal) => salesApi.recentSales(signal), []));
   const muted = "text-[var(--text-muted)]";
 
   return (
@@ -62,13 +63,30 @@ export default function SalesOverview() {
           </Link>
         }
       >
-        <div className="flex min-h-48 flex-col items-center justify-center gap-2 text-center">
-          <ReceiptText size={36} className="text-zinc-400 opacity-60" />
-          <p className="text-sm font-medium">{isThai ? "ยังไม่มีรายการขาย" : "No sales yet"}</p>
-          <p className={`max-w-sm text-xs ${muted}`}>
-            {isThai ? "หน้านี้เป็นโครงเริ่มต้น ยังไม่ได้เชื่อมข้อมูลหรือฟอร์มบันทึกรายการ" : "This is the initial page scaffold; sales data and entry forms are not connected yet."}
-          </p>
-        </div>
+        {recentLoading ? (
+          <div className="space-y-2">
+            {[0, 1, 2].map((i) => <SkeletonBox key={i} className="h-9 w-full" />)}
+          </div>
+        ) : recent?.length ? (
+          <ul className="divide-y divide-[var(--toolbar-control-border)] text-sm">
+            {recent.map((sale) => (
+              <li key={sale.id} className="flex items-center justify-between gap-3 py-2.5">
+                <div className="min-w-0">
+                  <p className="truncate font-medium">{sale.customer_name}</p>
+                  <p className={`text-xs ${muted}`}>
+                    <span className="font-mono">{String(sale.sold_on).slice(0, 10)}</span> · <span className="font-mono">{sale.record_no}</span> · {typeLabel(sale.sale_type, isThai)}
+                  </p>
+                </div>
+                <span className="font-mono font-semibold">{baht(sale.total_amount)}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="flex min-h-48 flex-col items-center justify-center gap-2 text-center">
+            <ReceiptText size={36} className="text-zinc-400 opacity-60" />
+            <p className="text-sm font-medium">{isThai ? "ยังไม่มีรายการขาย" : "No sales yet"}</p>
+          </div>
+        )}
       </Card>
     </SalesPageFrame>
   );

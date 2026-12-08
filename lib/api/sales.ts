@@ -198,6 +198,7 @@ export const salesApi = {
       ...(saleType ? { saleType } : {}),
       ...(customerId ? { customerId: String(customerId) } : {}),
     }),
+  recentSales: async (signal?: AbortSignal) => (await apiGet<SaleSummary[]>("/api/sales/bills?limit=5", { signal })).data,
   openInstallments: (cursor: string | null, query: string, signal?: AbortSignal) =>
     listPage<SaleSummary>("/api/sales/bills", cursor, query, signal, { saleType: "INSTALLMENT", open: "true" }),
   // A/R views: contracts = installment bills, open=true hides closed ones.

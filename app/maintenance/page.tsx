@@ -1,12 +1,11 @@
 "use client";
 
-import React, { useEffect, useState, useRef } from "react";
+import React from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAppLanguage } from "@/utils/language";
 import { DAWH_LONGNOSPACE_DATA_URI, getDawhLogo } from "@/config/brand";
-import { useNotification } from "@/context/NotificationContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useLoading } from "@/components/loading_screen";
 
@@ -19,104 +18,6 @@ export default function SystemMaintenancePage() {
   const isThai = appLang === "TH";
   const { theme } = useTheme();
   const isLight = theme === "light";
-  const { notify } = useNotification();
-  const isCompletedRef = useRef(false);
-
-  // Countdown timer simulation (defaults to 02:45:18 per Figma spec)
-  const [secondsRemaining, setSecondsRemaining] = useState(2 * 3600 + 45 * 60 + 18);
-  const [schedule, setSchedule] = useState({
-    startTime: "02:00 AM",
-    endTime: "06:00 AM",
-  });
-
-
-
-  useEffect(() => {
-    let active = true;
-    queueMicrotask(() => {
-    if (!active) return;
-    try {
-      const saved = localStorage.getItem("dawh_maintenance_schedule");
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed) {
-          setSchedule((prev) => ({
-            ...prev,
-            startTime: parsed.startTime || prev.startTime,
-            endTime: parsed.endTime || prev.endTime,
-          }));
-          if (typeof parsed.secondsRemaining === "number" && parsed.secondsRemaining > 0) {
-            setSecondsRemaining(parsed.secondsRemaining);
-          }
-        }
-      }
-    } catch {
-      // non-blocking
-    }
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  // Countdown interval + Auto-restore module status to Active when timer hits 0
-  useEffect(() => {
-    if (maintenanceReason) return;
-    const interval = setInterval(() => {
-      setSecondsRemaining((prev) => {
-        if (prev <= 1) {
-          clearInterval(interval);
-          if (!isCompletedRef.current) {
-            isCompletedRef.current = true;
-            // Restore module status in localStorage
-            try {
-              const statusRaw = localStorage.getItem("dawh_module_statuses");
-              const statuses = statusRaw ? JSON.parse(statusRaw) : {};
-              if (moduleParam) {
-                statuses[moduleParam] = "active";
-              } else {
-                statuses.warehouse = "active";
-                statuses.datacenter = "active";
-                statuses.employee = "active";
-                statuses.reports = "active";
-              }
-              localStorage.setItem("dawh_module_statuses", JSON.stringify(statuses));
-
-              // Also update scheduled maintenance enabled = false
-              const schedRaw = localStorage.getItem("dawh_maintenance_schedule");
-              if (schedRaw) {
-                const sched = JSON.parse(schedRaw);
-                sched.enabled = false;
-                sched.secondsRemaining = 0;
-                localStorage.setItem("dawh_maintenance_schedule", JSON.stringify(sched));
-              }
-            } catch (e) {
-              console.error("Failed to restore module status:", e);
-            }
-
-            // Notify user of completion and redirect to workspace
-            notify.success(
-              isThai ? "การปรับปรุงระบบเสร็จสมบูรณ์" : "Maintenance Completed",
-              {
-                message: isThai
-                  ? "ระบบเปิดให้ใช้งานตามปกติเรียบร้อยแล้ว กำลังนำท่านเข้าสู่พื้นที่ทำงาน..."
-                  : "System has been restored to active status. Returning to workspace...",
-                duration: 4000,
-              }
-            );
-
-            setTimeout(() => {
-              navigateWithLoading("/workspace");
-            }, 1800);
-          }
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [moduleParam, maintenanceReason, isThai, notify, navigateWithLoading]);
-
   const handleWorkspaceLink = (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (
       event.button !== 0 ||
@@ -129,13 +30,6 @@ export default function SystemMaintenancePage() {
     }
     event.preventDefault();
     navigateWithLoading("/workspace");
-  };
-
-  const formatTimer = (totalSeconds: number) => {
-    const hours = Math.floor(totalSeconds / 3600);
-    const minutes = Math.floor((totalSeconds % 3600) / 60);
-    const seconds = totalSeconds % 60;
-    return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
   };
 
   const getModuleName = () => {
@@ -264,74 +158,23 @@ export default function SystemMaintenancePage() {
               transition={{ duration: 0.4, delay: 0.1, ease: [0.4, 0, 0.2, 1] }}
               className="flex flex-col items-center gap-3 w-full text-center"
             >
-              {!maintenanceReason && <div
-                className="font-bold text-[48px] sm:text-[64px] leading-[110%] text-white tracking-tight select-none"
-                style={{ fontFamily: "var(--font-outfit), sans-serif" }}
-              >
-                {formatTimer(secondsRemaining)}
-              </div>}
-
               {/* heading */}
               <h1
-                className="font-bold text-[24px] sm:text-[32px] leading-[120%] text-center text-white"
+                className={`font-bold text-[24px] sm:text-[32px] leading-[120%] text-center ${isLight ? "text-[#222222]" : "text-white"}`}
                 style={{ fontFamily: "var(--font-outfit), sans-serif" }}
               >
-                {maintenanceReason
-                  ? isThai ? `${getModuleName()} ปิดปรับปรุง` : `${getModuleName()} Under Maintenance`
-                  : secondsRemaining === 0
-                  ? isThai
-                    ? `${getModuleName()} เปิดให้บริการแล้ว`
-                    : `${getModuleName()} Ready for Operations`
-                  : isThai
-                  ? `${getModuleName()} ปิดปรับปรุงชั่วคราว`
-                  : `${getModuleName()} Scheduled Maintenance`}
+                {isThai ? `${getModuleName()} ปิดปรับปรุง` : `${getModuleName()} Under Maintenance`}
               </h1>
 
               {/* subtext */}
               <p
-                className="font-normal text-[14px] sm:text-[15px] leading-[150%] text-center text-[#E4E4E7] max-w-[484px]"
+                className={`font-normal text-[14px] sm:text-[15px] leading-[150%] text-center max-w-[484px] ${isLight ? "text-[#52525B]" : "text-[#E4E4E7]"}`}
                 style={{ fontFamily: "var(--font-prompt)" }}
               >
-                {maintenanceReason
-                  ? maintenanceReason
-                  : secondsRemaining === 0
-                  ? isThai
-                    ? "การปรับปรุงระบบเสร็จสมบูรณ์เรียบร้อยแล้ว ระบบพร้อมใช้งานตามปกติ"
-                    : "Scheduled maintenance completed successfully. All systems are fully operational."
-                  : isThai
-                  ? "เรากำลังดำเนินการปรับปรุงระบบฐานข้อมูลและอัปเกรดความปลอดภัยตามแผนงาน กรุณาลองใหม่อีกครั้งหลังจากระยะเวลาที่กำหนด"
-                  : "We are performing scheduled maintenance to upgrade core database clusters and improve platform reliability. Please check back shortly."}
+                {maintenanceReason ||
+                  (isThai ? "ขณะนี้ระบบอยู่ระหว่างการปิดปรับปรุง กรุณาลองใหม่อีกครั้งภายหลัง" : "This module is currently under maintenance. Please check back later.")}
               </p>
             </motion.div>
-
-            {/* progress-container */}
-            {!maintenanceReason && <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4, delay: 0.18, ease: [0.4, 0, 0.2, 1] }}
-              className="w-full max-w-[484px] flex flex-col items-start gap-2"
-            >
-              {/* progress-bar-track */}
-              <div className="w-full h-[6px] bg-[#383838] rounded-full overflow-hidden">
-                {/* progress-bar-fill */}
-                <motion.div
-                  initial={{ width: 0 }}
-                  animate={{ width: secondsRemaining === 0 ? "100%" : "78%" }}
-                  transition={{ duration: 0.8, delay: 0.3, ease: [0.4, 0, 0.2, 1] }}
-                  className={`h-full rounded-full ${secondsRemaining === 0 ? "bg-emerald-400" : "bg-white"}`}
-                />
-              </div>
-
-              {/* progress-labels */}
-              <div className="w-full flex flex-row justify-between items-center text-[11px] leading-[14px] text-[#E4E4E7]">
-                <span className="font-normal">
-                  {isThai ? `เริ่มเวลา ${schedule.startTime || "02:00 น."}` : `STARTED ${schedule.startTime || "02:00 AM"}`}
-                </span>
-                <span className="font-bold">
-                  {isThai ? `คาดการณ์เสร็จสิ้น ${schedule.endTime || "06:00 น."}` : `EST. ${schedule.endTime || "06:00 AM"}`}
-                </span>
-              </div>
-            </motion.div>}
 
             {/* actions */}
             <motion.div
@@ -368,7 +211,7 @@ export default function SystemMaintenancePage() {
           style={{ height: "80px" }}
         >
           <span
-            className="font-normal text-[12px] leading-[16px] text-[#E4E4E7] text-center"
+            className={`font-normal text-[12px] leading-[16px] text-center ${isLight ? "text-[#52525B]" : "text-[#E4E4E7]"}`}
             style={{ fontFamily: "var(--font-prompt)" }}
           >
             {isThai
