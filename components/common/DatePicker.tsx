@@ -235,7 +235,7 @@ export default function DatePicker({
             : isLight
             ? isOpen
               ? "border-[#222222] ring-2 ring-[#222222]/10 bg-white text-[#222222]"
-              : "bg-[var(--input-bg)] hover:bg-[var(--input-bg)] border-[#737D88] text-[#222222]"
+              : "bg-[var(--input-bg)] hover:bg-[var(--input-bg)] border-[#CBD5E1] text-[#222222]"
             : isOpen
             ? "border-white ring-2 ring-white/10 bg-[var(--cards)] text-white"
             : "bg-[var(--cards)] hover:bg-[var(--cards)] border-[#444444] text-white"

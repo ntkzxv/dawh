@@ -84,7 +84,7 @@ export function MajorSubjectAutocomplete({
       </label>
 
       {value && !isOpen ? (
-        <div className={`p-2.5 rounded-lg border flex items-center justify-between gap-2 bg-[var(--canvas)] ${isLight ? "border-[#737D88]" : "border-[#444444]"}`}>
+        <div className={`p-2.5 rounded-lg border flex items-center justify-between gap-2 bg-[var(--canvas)] ${isLight ? "border-[#CBD5E1]" : "border-[#444444]"}`}>
           <div className="flex flex-col min-w-0">
             <span className="text-xs font-semibold truncate">{isThai ? (selectedItem?.name_th || value) : value}</span>
             {selectedItem && (
@@ -108,7 +108,7 @@ export function MajorSubjectAutocomplete({
               onFocus={() => { setIsOpen(true); setHighlightedIndex(0); }}
               onKeyDown={handleKeyDown}
               placeholder={isThai ? "ค้นหาสาขาวิชา" : "Search major subject"}
-              className={`w-full p-2.5 pl-8 pr-7 rounded-lg border text-xs outline-none bg-[var(--canvas)] ${isLight ? "border-[#737D88] text-[#222222] focus:border-[#222222]" : "border-[#E4E4E7] text-[#F4F4F5] focus:border-white"}`}
+              className={`w-full p-2.5 pl-8 pr-7 rounded-lg border text-xs outline-none bg-[var(--canvas)] ${isLight ? "border-[#CBD5E1] text-[#222222] focus:border-[#222222]" : "border-[#444444] text-[#F4F4F5] focus:border-white"}`}
             />
             <Search size={13} className="absolute left-2.5 pointer-events-none text-slate-400" />
             {query && (

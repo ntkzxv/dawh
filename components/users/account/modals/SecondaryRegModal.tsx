@@ -127,18 +127,18 @@ export function SecondaryRegModal({
 
   const input = `w-full h-[38px] px-2.5 rounded-[8px] border text-xs outline-none transition-all bg-[var(--canvas)] ${
     isLight
-      ? "border-[#737D88] text-[#222222] focus:border-[#222222]"
-      : "border-[#E4E4E7] text-white focus:border-white"
+      ? "border-[#CBD5E1] text-[#222222] focus:border-[#222222]"
+      : "border-[#444444] text-white focus:border-white"
   }`;
   const readOnlyInput = `w-full h-[38px] px-2.5 rounded-[8px] border text-xs outline-none cursor-not-allowed select-none transition-all bg-[var(--canvas)] ${
     isLight
-      ? "border-[#E4E4E7] text-[#222222]"
-      : "border-[#383838] text-[#FFFFFF]"
+      ? "border-[#CBD5E1] text-[#222222]"
+      : "border-[#444444] text-[#FFFFFF]"
   }`;
   const readOnlyArea = `w-full min-h-[64px] p-2.5 rounded-[8px] border text-xs leading-relaxed outline-none resize-none cursor-not-allowed select-none transition-all bg-[var(--canvas)] ${
     isLight
-      ? "border-[#E4E4E7] text-[#222222]"
-      : "border-[#383838] text-[#FFFFFF]"
+      ? "border-[#CBD5E1] text-[#222222]"
+      : "border-[#444444] text-[#FFFFFF]"
   }`;
   const label = `text-xs font-semibold ${isLight ? "text-[#222222]" : "text-[#E4E4E7]"}`;
 
