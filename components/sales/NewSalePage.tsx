@@ -21,6 +21,7 @@ import { warehouseApi } from "@/lib/api/warehouse";
 import { buildSchedule } from "@/lib/sales/schedule";
 import { ApiError } from "@/lib/core/http/errors";
 import { useAppLanguage } from "@/utils/language";
+import { SkeletonBox } from "@/components/loading_screen/SkeletonLoading";
 
 type FormLine = { key: number; product: SellableProduct | null; quantity: string; unitPrice: string; serials: string[] };
 const methods: PaymentMethod[] = ["CASH", "TRANSFER", "CREDIT_CARD"];
@@ -95,7 +96,7 @@ export default function NewSalePage() {
   const [guarantors, setGuarantors] = useState<FormGuarantor[]>([]);
 
   const loadCustomers = useCallback(
-    async (signal: AbortSignal) => (await salesApi.customersPage(null, customerQuery, signal)).items,
+    async (signal: AbortSignal) => (await salesApi.customersPage(1, customerQuery, signal)).items,
     [customerQuery],
   );
   const customers = useRemote(loadCustomers, { enabled: customerSearchOpen });
@@ -182,6 +183,7 @@ export default function NewSalePage() {
 
   return (
     <SalesPageFrame titleEn="Record a sale" titleTh="บันทึกการขาย" narrow>
+      {warehouses.loading && !warehouses.data ? <NewSaleLoadingSkeleton /> : <>
       <Link href="/sales/transactions" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-muted)] hover:underline">
         <ArrowLeft size={14} aria-hidden="true" />
         {isThai ? "กลับไปรายการขาย" : "Back to sales"}
@@ -236,7 +238,7 @@ export default function NewSalePage() {
             onChange={(value) => { setWarehouseId(value); setLines([emptyLine()]); }}
             options={(warehouses.data ?? []).filter((item) => item.active !== false).map((item) => ({ value: String(item.id), label: `${item.code ?? ""} ${item.name}`.trim() }))}
             placeholder={isThai ? "เลือกคลัง" : "Select warehouse"}
-            disabled={warehouses.loading}
+            disabled={warehouses.loading && !warehouses.data}
             className="w-full"
             triggerClassName={f.input}
           />
@@ -388,6 +390,22 @@ export default function NewSalePage() {
           </Button>
         </div>
       </Card>
+      </>}
     </SalesPageFrame>
+  );
+}
+
+function NewSaleLoadingSkeleton() {
+  return (
+    <div className="space-y-6" role="status" aria-label="Loading sale form">
+      <SkeletonBox className="h-4 w-36 rounded-md" />
+      {[0, 1, 2, 3].map((section) => (
+        <Card key={section}>
+          <SkeletonBox className="h-5 w-28 rounded-md" />
+          <SkeletonBox className="h-10 w-full rounded-lg" />
+          <SkeletonBox className="h-9 w-36 rounded-md" />
+        </Card>
+      ))}
+    </div>
   );
 }

@@ -3,6 +3,7 @@
 import React, { Suspense, useEffect, useState, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Eye, EyeOff, Loader2, ArrowRight, Sun, Moon, ShieldCheck, User, Mail, Phone, Check, X, FileText, Globe, AlertCircle } from "lucide-react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import { getDawhLogo } from "@/config/brand";
@@ -761,15 +762,20 @@ export function UserAuthView({
         className="relative z-20 w-full pt-8 px-8 sm:px-12 flex items-center justify-start shrink-0 pointer-events-auto select-none"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <motion.img
-          whileHover={{ scale: 1.03 }}
-          whileTap={{ scale: 0.97 }}
-          src={getDawhLogo(theme, "horizontal")}
-          alt="DAWH Logo"
-          className="h-[58px] sm:h-[68px] md:h-[76px] w-auto object-contain select-none cursor-pointer"
-          draggable={false}
-          onClick={() => switchMode("signin")}
-        />
+        <Link
+          href={mode === "signin" ? "/" : "/auth/login"}
+          aria-label={mode === "signin" ? "Go to landing page" : "Go to sign in"}
+          className="inline-flex"
+        >
+          <motion.img
+            whileHover={{ scale: 1.03 }}
+            whileTap={{ scale: 0.97 }}
+            src={getDawhLogo(theme, "horizontal")}
+            alt="DAWH Logo"
+            className="h-[58px] sm:h-[68px] md:h-[76px] w-auto object-contain select-none cursor-pointer"
+            draggable={false}
+          />
+        </Link>
       </motion.header>
 
       {/* MAIN CENTERED AUTH CONTAINER */}

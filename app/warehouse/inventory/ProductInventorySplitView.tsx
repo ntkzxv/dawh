@@ -151,6 +151,12 @@ export default function ProductInventorySplitView({
     selectedStatus,
     selectedWarehouse,
   ]);
+  const filterKey = JSON.stringify([
+    debouncedSearch,
+    selectedCategory,
+    selectedStatus,
+    selectedWarehouse,
+  ]);
   const loadData = useCallback(
     async (signal: AbortSignal) => ({
       ...(await warehouseApi.inventoryProducts(
@@ -158,11 +164,13 @@ export default function ProductInventorySplitView({
         signal,
       )),
       queryKey,
+      filterKey,
     }),
-    [queryKey],
+    [queryKey, filterKey],
   );
   const { data: loadedData, loading, error, refresh } = useRemote(loadData);
-  const data = loadedData?.queryKey === queryKey ? loadedData : null;
+  // Keep the previous page mounted, but clear it when filters change.
+  const data = loadedData?.filterKey === filterKey ? loadedData : null;
   const loadFilters = useCallback(
     (signal: AbortSignal) =>
       Promise.all([
@@ -403,6 +411,15 @@ export default function ProductInventorySplitView({
       </span>
     );
   };
+
+  const renderInventoryCell = (
+    content: React.ReactNode,
+    className: string,
+  ) => (
+    <td className={`${bodyCellClassName} ${className}`}>
+      {content}
+    </td>
+  );
 
   return (
     <WarehousePageTemplate
@@ -652,69 +669,49 @@ export default function ProductInventorySplitView({
                         }`}
                       >
                         {/* SKU */}
-                        <td
-                          className={`${bodyCellClassName} font-mono text-[12px] font-medium ${isLight ? "text-slate-900" : "text-[#F4F4F5]"}`}
-                        >
-                          <span className="block truncate" title={item.sku}>
-                            {item.sku}
-                          </span>
-                        </td>
+                        {renderInventoryCell(
+                          <span className="block truncate" title={item.sku}>{item.sku}</span>,
+                          `font-mono text-[12px] font-medium ${isLight ? "text-slate-900" : "text-[#F4F4F5]"}`,
+                        )}
 
                         {/* Name */}
-                        <td className={`${bodyCellClassName} font-medium`}>
-                          <span
-                            className={`line-clamp-1 ${isLight ? "text-slate-900" : "text-[#F4F4F5]"}`}
-                          >
-                            {item.name}
-                          </span>
-                        </td>
+                        {renderInventoryCell(
+                          <span className={`line-clamp-1 ${isLight ? "text-slate-900" : "text-[#F4F4F5]"}`}>{item.name}</span>,
+                          "font-medium",
+                        )}
 
                         {/* Category */}
-                        <td className={`${bodyCellClassName} ${isLight ? "text-[var(--text-muted)]" : "text-[var(--text-muted)]"} text-xs`}>
-                          {item.category}
-                        </td>
+                        {renderInventoryCell(item.category, "text-[var(--text-muted)] text-xs")}
 
                         {/* Brand */}
-                        <td className={`${bodyCellClassName} ${isLight ? "text-[var(--text-muted)]" : "text-[var(--text-muted)]"} text-xs`}>
-                          {item.brand}
-                        </td>
+                        {renderInventoryCell(item.brand, "text-[var(--text-muted)] text-xs")}
 
                         {/* On Hand */}
-                        <td className={`${bodyCellClassName} text-right font-mono font-bold text-[13px]`}>
-                          <span
-                            className={
-                              isLight
-                                ? item.status === "out_of_stock"
-                                  ? "text-[var(--status-danger-text)]"
-                                  : item.status === "low_stock"
-                                    ? "text-[var(--status-warning-text)]"
-                                    : "text-[var(--status-success-text)]"
-                                : item.status === "low_stock"
-                                  ? "text-[var(--status-warning-text)]"
-                                  : "text-[#F4F4F5]"
-                            }
-                          >
-                            {item.onHand.toLocaleString()}
-                          </span>
-                        </td>
+                        {renderInventoryCell(
+                          <span className={isLight
+                            ? item.status === "out_of_stock"
+                              ? "text-[var(--status-danger-text)]"
+                              : item.status === "low_stock"
+                                ? "text-[var(--status-warning-text)]"
+                                : "text-[var(--status-success-text)]"
+                            : item.status === "low_stock"
+                              ? "text-[var(--status-warning-text)]"
+                              : "text-[#F4F4F5]"}
+                          >{item.onHand.toLocaleString()}</span>,
+                          "text-right font-mono font-bold text-[13px]",
+                        )}
 
                         {/* Unit */}
-                        <td className={`${bodyCellClassName} text-center text-xs`}>{item.unit}</td>
+                        {renderInventoryCell(item.unit, "text-center text-xs")}
 
                         {/* Reorder point */}
-                        <td className={`${bodyCellClassName} text-right font-mono text-xs`}>
-                          {item.minStock == null
-                            ? "-"
-                            : item.minStock.toLocaleString()}
-                        </td>
+                        {renderInventoryCell(item.minStock == null ? "-" : item.minStock.toLocaleString(), "text-right font-mono text-xs")}
 
                         {/* Status */}
-                        <td className={`${bodyCellClassName} text-center`}>
-                          {renderStatusBadge(item.status)}
-                        </td>
+                        {renderInventoryCell(renderStatusBadge(item.status), "text-center")}
 
                         {/* Actions */}
-                        <td className={`${bodyCellClassName} text-right`}>
+                        {renderInventoryCell(
                           <button
                             type="button"
                             onClick={() => setSelectedItem(item)}
@@ -735,8 +732,9 @@ export default function ProductInventorySplitView({
                             }`}
                           >
                             <MoreVertical size={17} />
-                          </button>
-                        </td>
+                          </button>,
+                          "text-right",
+                        )}
                       </tr>
                     );
                   })}

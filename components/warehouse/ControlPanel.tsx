@@ -118,6 +118,8 @@ export default function ControlPanel() {
     loading: auditLoading,
     error: auditError,
   } = useRemote(loadAudit, { enabled: tab === "audit" });
+  const membersPending = membersLoading && memberData?.scope !== branchCacheScope;
+  const auditPending = auditLoading && !audit;
   const [notice, setNotice] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [isCreatePanelOpen, setIsCreatePanelOpen] = useState(false);
@@ -479,7 +481,7 @@ export default function ControlPanel() {
       titleTh={tab === "members" ? "ผู้ใช้" : tab === "branches" ? "สาขา" : "แผงควบคุมผู้ดูแลระบบ"}
       routePath="/controlpanel"
       fullBleed={tab === "members" || tab === "branches"}
-      loading={tab === "members" ? membersLoading : tab === "audit" && auditLoading}
+      loading={tab === "members" ? membersPending : tab === "audit" && auditPending}
       loadingLabel={isThai ? "กำลังโหลดแผงควบคุม" : "Loading control panel"}
     >
       {tab === "branches" ? <BranchManagement /> : <main className={`w-full min-w-0 space-y-6 ${tab === "members" ? "p-6 sm:p-10" : ""}`}>
@@ -495,7 +497,7 @@ export default function ControlPanel() {
           <div className="w-full min-w-0">
             <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center">
-                {membersLoading ? <SkeletonBox className="h-9 w-full rounded-md sm:w-72" /> : <SearchInput
+                {membersPending ? <SkeletonBox className="h-9 w-full rounded-md sm:w-72" /> : <SearchInput
                   value={memberSearch}
                   onChange={(value) => { setMemberSearch(value); setMemberPage(1); }}
                   placeholder={
@@ -506,7 +508,7 @@ export default function ControlPanel() {
                   aria-label={isThai ? "ค้นหาผู้ใช้" : "Search users"}
                   width="w-full sm:w-72"
                 />}
-                {membersLoading ? <SkeletonBox className="h-[33px] w-[104px] rounded-md" /> : <div className="relative shrink-0" ref={memberFiltersRef}>
+                {membersPending ? <SkeletonBox className="h-[33px] w-[104px] rounded-md" /> : <div className="relative shrink-0" ref={memberFiltersRef}>
                   <FilterButton
                     controls="users-filter-panel"
                     expanded={memberFiltersOpen}
@@ -575,7 +577,7 @@ export default function ControlPanel() {
                   </AnimatePresence>
                 </div>}
               </div>
-              {isAdmin && (membersLoading ? <SkeletonBox className="h-[33px] w-32 rounded-md sm:ml-auto" /> :
+              {isAdmin && (membersPending ? <SkeletonBox className="h-[33px] w-32 rounded-md sm:ml-auto" /> :
                 <button
                   type="button"
                   className={`inline-flex h-[33px] shrink-0 items-center justify-center gap-1.5 self-start rounded-[6px] px-4 py-2 text-[13px] font-semibold shadow-xs transition-colors sm:self-auto ${isLight ? "bg-[#222222] text-white hover:bg-[#383838]" : "bg-white text-[#222222] hover:bg-[#F1F5F9]"}`}
@@ -596,7 +598,7 @@ export default function ControlPanel() {
                   columns={memberColumns}
                   data={paginatedMembers}
                   keyExtractor={(member) => member.id}
-                  isLoading={membersLoading}
+                  isLoading={membersPending}
                   skeletonRowCount={6}
                   minWidth="1040px"
                   className="w-full"
@@ -611,7 +613,7 @@ export default function ControlPanel() {
                   }
                 />
               </div>
-              {membersLoading ? <SkeletonBox className="ml-auto h-9 w-64 rounded-xl" /> : visibleMembers.length > 0 && (
+              {membersPending ? <SkeletonBox className="ml-auto h-9 w-64 rounded-xl" /> : visibleMembers.length > 0 && (
                 <Pagination
                   currentPage={memberPage}
                   totalPages={memberTotalPages}
@@ -630,15 +632,15 @@ export default function ControlPanel() {
           <section className={`${panel} space-y-4`}>
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
-                {auditLoading ? <SkeletonBox className="h-6 w-40 rounded-md" /> : <h2 className="text-lg font-bold">
+                {auditPending ? <SkeletonBox className="h-6 w-40 rounded-md" /> : <h2 className="text-lg font-bold">
                   {isThai ? "บันทึกการตรวจสอบ" : "Audit Log"}
                 </h2>}
-                {auditLoading ? <SkeletonBox className="mt-2 h-4 w-64 rounded-md" /> : <p className="mt-1 text-sm text-slate-500 dark:text-zinc-300">
+                {auditPending ? <SkeletonBox className="mt-2 h-4 w-64 rounded-md" /> : <p className="mt-1 text-sm text-slate-500 dark:text-zinc-300">
                   {isThai
                     ? `แสดง ${visibleAudit.length} จาก ${audit?.length ?? 0} รายการที่บันทึกไว้`
                     : `Showing ${visibleAudit.length} of ${audit?.length ?? 0} recorded events`}
                 </p>}
-                {auditLoading ? <SkeletonBox className="mt-2 h-3 w-72 rounded-md" /> : <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">
+                {auditPending ? <SkeletonBox className="mt-2 h-3 w-72 rounded-md" /> : <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">
                   {isThai
                     ? "ระบบยังไม่ได้บันทึกประวัติการเข้าสู่ระบบหรือออกจากระบบ"
                     : "Login and logout history is not currently recorded."}
@@ -650,7 +652,7 @@ export default function ControlPanel() {
                 columns={auditColumns}
                 data={paginatedAudit}
                 keyExtractor={(event) => event.id}
-                isLoading={auditLoading}
+                isLoading={auditPending}
                 skeletonRowCount={5}
                 minWidth="1040px"
                 emptyTitle={
@@ -664,7 +666,7 @@ export default function ControlPanel() {
                 }
               />
             </div>
-            {auditLoading ? <SkeletonBox className="ml-auto h-9 w-64 rounded-xl" /> : visibleAudit.length > 0 && (
+            {auditPending ? <SkeletonBox className="ml-auto h-9 w-64 rounded-xl" /> : visibleAudit.length > 0 && (
               <Pagination
                 currentPage={auditPage}
                 totalPages={auditTotalPages}

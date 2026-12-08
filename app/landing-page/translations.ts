@@ -253,8 +253,8 @@ export const LANDING_TRANSLATIONS: Record<"EN" | "TH", LandingTranslation> = {
       tabs: {
         overview: "Overview",
         warehouse: "Warehouse ERP",
-        datacenter: "HP Datacenter",
-        audit: "Audit Logs",
+        datacenter: "Sales & Receivables",
+        audit: "Audit & Control",
       },
       overview: {
         bkkTitle: "Bangkok Central Hub",
@@ -455,8 +455,8 @@ export const LANDING_TRANSLATIONS: Record<"EN" | "TH", LandingTranslation> = {
       tabs: {
         overview: "ภาพรวม",
         warehouse: "คลังสินค้า ERP",
-        datacenter: "เช่าซื้อ HP",
-        audit: "บันทึกการตรวจสอบ",
+        datacenter: "งานขายและลูกหนี้",
+        audit: "ตรวจสอบและควบคุม",
       },
       overview: {
         bkkTitle: "ศูนย์กระจายสินค้ากรุงเทพฯ",

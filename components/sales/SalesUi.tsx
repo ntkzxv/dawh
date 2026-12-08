@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Button } from "@/components/common/Button";
+import Pagination from "@/components/common/Pagination";
 import {
   DATA_TABLE_STYLES,
   dataTableFrameClassName,
@@ -12,6 +12,8 @@ import { sidePanelFormStyles } from "@/components/common/SidePanel";
 import { Field } from "@/components/warehouse/Ui";
 import { useTheme } from "@/context/ThemeContext";
 import { useAppLanguage } from "@/utils/language";
+import type { ApiPage } from "@/lib/api/client";
+import { SkeletonBox } from "@/components/loading_screen/SkeletonLoading";
 
 // Thin layer over the warehouse building blocks: same tokens, no sales-only palette.
 
@@ -53,21 +55,54 @@ export function Card({
   );
 }
 
-/** Bordered table frame plus the cursor "load more" button outside it. */
+/** Bordered table frame matching the warehouse table surface. */
 export function TableFrame({ children }: { children: ReactNode }) {
   const isLight = useTheme().theme === "light";
   return <section className={`w-full ${dataTableFrameClassName(isLight)}`}>{children}</section>;
 }
 
-export function LoadMore({ show, loading, onClick }: { show: boolean | undefined; loading: boolean; onClick: () => void }) {
+export function SalesPagination({
+  page,
+  currentPage,
+  loading,
+  onPageChange,
+}: {
+  page: ApiPage | null;
+  currentPage: number;
+  loading: boolean;
+  onPageChange: (page: number) => void;
+}) {
   const isThai = useAppLanguage() === "TH";
-  if (!show) return null;
+  const totalItems = page?.total ?? 0;
+  const pageSize = page?.limit ?? 0;
+  const totalPages = pageSize > 0 ? Math.ceil(totalItems / pageSize) : 0;
+  if (!page && loading) return <SkeletonBox className="ml-auto h-9 w-64 rounded-xl" />;
+  if (!page || totalItems === 0) return null;
   return (
-    <div className="flex justify-center">
-      <Button variant="outline" loading={loading} onClick={onClick}>{isThai ? "โหลดเพิ่ม" : "Load more"}</Button>
-    </div>
+    <Pagination
+      currentPage={currentPage}
+      totalPages={totalPages}
+      totalItems={totalItems}
+      pageSize={pageSize}
+      isThai={isThai}
+      isLoading={loading}
+      onPageChange={onPageChange}
+    />
   );
 }
+
+export function SalesSearchSkeleton() {
+  return <SkeletonBox className="h-9 w-full rounded-md sm:w-72" />;
+}
+
+export function SalesFilterSkeleton() {
+  return <SkeletonBox className="h-[33px] w-full rounded-md sm:w-[150px]" />;
+}
+
+export function SalesActionSkeleton({ className = "w-36" }: { className?: string }) {
+  return <SkeletonBox className={`h-[33px] rounded-md ${className}`} />;
+}
+
 
 export function LinkButton({ href, icon, children }: { href: string; icon?: ReactNode; children: ReactNode }) {
   const isLight = useTheme().theme === "light";

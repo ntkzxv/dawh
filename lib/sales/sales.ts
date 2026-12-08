@@ -22,7 +22,7 @@ import {
   type Actor,
 } from "@/lib/warehouse/core";
 import { isGlobalRole } from "@/lib/contracts/warehouse-policy";
-import { cursorPageResult, parseCursorPage } from "@/lib/warehouse/cursor-pagination";
+import { pageResult, parsePage } from "@/lib/warehouse/pagination";
 import { postInventoryLine } from "@/lib/warehouse/ledger";
 import { issueSerials, reverseDocumentInTx } from "@/lib/warehouse/stock-documents";
 import { buildSchedule } from "@/lib/sales/schedule";
@@ -130,7 +130,7 @@ function parseInstallment(raw: unknown) {
 
 export async function listSales(actor: Actor, search: URLSearchParams) {
   requireRole(actor, salesRoles);
-  const { limit, cursor } = parseCursorPage(search);
+  const { page, limit, offset } = parsePage(search);
   const query = search.get("q")?.trim() ?? "";
   const saleType = search.get("saleType") ?? "";
   if (saleType && saleType !== "CASH" && saleType !== "INSTALLMENT")
@@ -141,7 +141,19 @@ export async function listSales(actor: Actor, search: URLSearchParams) {
     throw new ValidationError({ open: "Use true or false." });
   const open = openParam === "true";
   const customerId = search.get("customerId") ? id(search.get("customerId"), "customerId") : null;
-  const result = await timedPoolQuery<Record<string, unknown> & { id: number }>(
+  const filters = [isGlobalRole(actor.role), actor.branchIds, query, saleType, open, customerId];
+  const [count, result] = await Promise.all([
+    timedPoolQuery<{ total: number }>(
+      `SELECT COUNT(*)::integer AS total
+      FROM app.sales s JOIN app.customers c ON c.id=s.customer_id
+      WHERE ($1::boolean OR s.branch_id=ANY($2::integer[]))
+        AND ($3::text = '' OR s.record_no ILIKE '%' || $3 || '%' OR c.full_name ILIKE '%' || $3 || '%' OR c.phone ILIKE '%' || $3 || '%')
+        AND ($4::text = '' OR s.sale_type=$4)
+        AND (NOT $5::boolean OR (s.sale_type='INSTALLMENT' AND s.cancelled_at IS NULL AND s.closed_at IS NULL))
+        AND ($6::integer IS NULL OR s.customer_id=$6)`,
+      filters,
+    ),
+    timedPoolQuery<Record<string, unknown> & { id: number }>(
     `SELECT s.id,s.record_no,s.sale_type,s.customer_id,c.full_name AS customer_name,s.branch_id,s.warehouse_id,
       s.sold_on,s.total_amount,s.created_at,s.cancelled_at,
       (SELECT p.method FROM app.sale_payments p WHERE p.sale_id=s.id ORDER BY p.id LIMIT 1) AS payment_method,
@@ -150,14 +162,14 @@ export async function listSales(actor: Actor, search: URLSearchParams) {
     FROM app.sales s JOIN app.customers c ON c.id=s.customer_id
     WHERE ($1::boolean OR s.branch_id=ANY($2::integer[]))
       AND ($3::text = '' OR s.record_no ILIKE '%' || $3 || '%' OR c.full_name ILIKE '%' || $3 || '%' OR c.phone ILIKE '%' || $3 || '%')
-      AND ($4::bigint IS NULL OR s.id < $4)
-      AND ($6::text = '' OR s.sale_type=$6)
-      AND (NOT $7::boolean OR (s.sale_type='INSTALLMENT' AND s.cancelled_at IS NULL AND s.closed_at IS NULL))
-      AND ($8::integer IS NULL OR s.customer_id=$8)
-    ORDER BY s.id DESC LIMIT $5`,
-    [isGlobalRole(actor.role), actor.branchIds, query, cursor?.parentId ?? null, limit + 1, saleType, open, customerId],
-  );
-  return cursorPageResult(result.rows, limit, (row) => ({ parentId: row.id }));
+      AND ($4::text = '' OR s.sale_type=$4)
+      AND (NOT $5::boolean OR (s.sale_type='INSTALLMENT' AND s.cancelled_at IS NULL AND s.closed_at IS NULL))
+      AND ($6::integer IS NULL OR s.customer_id=$6)
+    ORDER BY s.id DESC LIMIT $7 OFFSET $8`,
+      [...filters, limit, offset],
+    ),
+  ]);
+  return pageResult(result.rows, count.rows[0].total, page, limit);
 }
 
 export async function getSale(actor: Actor, saleId: number) {

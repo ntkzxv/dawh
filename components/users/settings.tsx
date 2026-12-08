@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Sun, Moon, Bell, Volume2, VolumeX, Sliders, Check, CheckCircle2, Laptop, Smartphone, LogOut, Loader2, Globe, Wifi, RefreshCw } from "lucide-react";
+import { Sun, Moon, Bell, Volume2, VolumeX, Sliders, Check, CheckCircle2, Laptop, Smartphone, LogOut, Loader2, Globe, Wifi, RefreshCw, UserRound } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { useTheme } from "@/context/ThemeContext";
@@ -13,6 +13,7 @@ import type { EmployeeProfile } from "@/types/user";
 import { HeaderNavbar } from "@/components/navbar";
 import { useAppLanguage, setAppLanguage } from "@/utils/language";
 import { warehouseApi } from "@/lib/api/warehouse";
+import { SkeletonBox } from "@/components/loading_screen/SkeletonLoading";
 
 export type SettingsTabType = "appearance" | "sessions" | "notifications";
 
@@ -286,9 +287,7 @@ export default function SettingsView({
     profile.email ||
     "—";
 
-  const initials =
-    (profile.first_name?.[0] || profile.username?.[0] || (fullName !== "—" ? fullName.charAt(0) : "U")).toUpperCase() +
-    (profile.last_name?.[0] || "").toUpperCase();
+  const profilePending = isLoading && !Object.values(profile).some(Boolean);
 
   const handleUpdateDuration = (duration: number) => {
     setToastDuration(duration);
@@ -468,6 +467,7 @@ export default function SettingsView({
       <div className="shrink-0 w-full z-40">
         <HeaderNavbar
           showLogo={true}
+          logoSize="large"
           showAccount={true}
           title={isThai ? "การตั้งค่าระบบและบัญชี" : "System & Account Settings"}
           subtitle={
@@ -558,26 +558,24 @@ export default function SettingsView({
           <div className="w-full flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 py-1 transition-all duration-300">
             <div className="flex items-center gap-3.5 min-w-0">
               <div
-                className={`w-11 h-11 rounded-full border overflow-hidden flex items-center justify-center shrink-0 select-none ${
-                  isLight ? "bg-[#F1F5F9] border-[#737D88]" : "bg-[var(--cards)] border-[#444444]"
+                className={`w-11 h-11 rounded-full overflow-hidden flex items-center justify-center shrink-0 select-none ${
+                  isLight ? "bg-[#F1F5F9]" : "bg-[var(--cards)]"
                 }`}
               >
-                {profile.avatar_url ? (
+                {profilePending ? <SkeletonBox className="size-full rounded-full" /> : profile.avatar_url ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={profile.avatar_url} alt={fullName} className="w-full h-full object-cover" />
                 ) : (
-                  <span className={`font-bold text-[18px] ${isLight ? "text-[#222222]" : "text-[#FFFFFF]"}`}>
-                    {initials}
-                  </span>
+                  <UserRound size={20} aria-hidden="true" />
                 )}
               </div>
               <div className="flex flex-col min-w-0">
-                <span className="font-bold text-[14.5px] leading-tight truncate">
-                  {fullName}
-                </span>
-                <span className={`text-[12px] truncate ${isLight ? "text-[var(--text-muted)]" : "text-[var(--text-muted)]"}`}>
-                  {profile.email || "—"} • {profile.department || (isThai ? "ฝ่ายปฏิบัติการ" : "Operations")}
-                </span>
+                {profilePending ? <><SkeletonBox className="h-4 w-28 rounded-md" /><SkeletonBox className="mt-1 h-3 w-40 rounded-md" /></> : <>
+                  <span className="font-bold text-[14.5px] leading-tight truncate">{fullName}</span>
+                  <span className={`text-[12px] truncate ${isLight ? "text-[var(--text-muted)]" : "text-[var(--text-muted)]"}`}>
+                    {profile.email || "—"} • {profile.department || (isThai ? "ฝ่ายปฏิบัติการ" : "Operations")}
+                  </span>
+                </>}
               </div>
             </div>
           </div>
@@ -744,8 +742,16 @@ export default function SettingsView({
                     }`}
                   >
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-zinc-800 border border-zinc-700 flex items-center justify-center text-zinc-100 shadow-xs shrink-0">
-                        <Moon size={20} />
+                      <div className={`w-10 h-10 rounded-xl border flex items-center justify-center shadow-xs shrink-0 ${
+                        isLight
+                          ? "bg-[#F1F5F9] border-[#D4D4D8] text-[#222222]"
+                          : "bg-zinc-800 border-zinc-700 text-white"
+                      }`}>
+                        <Moon
+                          size={18}
+                          strokeWidth={2}
+                          color={isLight ? "#222222" : "#FFFFFF"}
+                        />
                       </div>
                       <div>
                         <h4 className={`font-bold text-[14.5px] ${!isLight ? "text-white" : "text-[#222222]"}`}>

@@ -89,6 +89,7 @@ export async function getWarehouseDashboard(actor: Actor, search = new URLSearch
 
 async function loadWarehouseDashboard(actor: Actor, search: URLSearchParams): Promise<WarehouseDashboard> {
   const global = isGlobalRole(actor.role);
+  const canViewInventoryCost = global;
   const scope = [global, actor.branchIds];
   const { from, to } = parseDashboardDateRange(search);
 
@@ -105,11 +106,11 @@ async function loadWarehouseDashboard(actor: Actor, search: URLSearchParams): Pr
         (SELECT COUNT(*)::integer FROM app.products WHERE active) AS "activeProducts",
         CASE WHEN $3::boolean THEN NULL ELSE
           (SELECT COUNT(*)::integer FROM scoped_stock WHERE on_hand>0) END AS "stockedProducts",
-        CASE WHEN $3::boolean THEN NULL ELSE COALESCE((
+        CASE WHEN NOT $4::boolean THEN NULL ELSE COALESCE((
           SELECT SUM(ss.on_hand * p.cost)
           FROM scoped_stock ss JOIN app.products p ON p.id=ss.product_id
         ),0)::text END AS "totalInventoryValue",
-        CASE WHEN $3::boolean THEN NULL ELSE (
+        CASE WHEN NOT $4::boolean THEN NULL ELSE (
           SELECT COUNT(*)::integer
           FROM scoped_stock ss JOIN app.products p ON p.id=ss.product_id
           WHERE ss.on_hand>0 AND p.cost IS NULL
@@ -142,7 +143,7 @@ async function loadWarehouseDashboard(actor: Actor, search: URLSearchParams): Pr
           WHERE ct.follow_up_at < now() AND i.status IN ('OPEN','FOLLOWING_UP')
             AND COALESCE(gr.receiving_branch_id,dc.receiving_branch_id) IS NOT NULL
             AND ($1::boolean OR COALESCE(gr.receiving_branch_id,dc.receiving_branch_id)=ANY($2::integer[]))
-        ) END AS "overdueClaims"`, [...scope, actor.role === "EMPLOYEE"]),
+        ) END AS "overdueClaims"`, [...scope, actor.role === "EMPLOYEE", canViewInventoryCost]),
     timedPoolQuery<{ receivedToday: number; issuedToday: number }>(`
       SELECT
         COUNT(DISTINCT doc.id) FILTER (WHERE doc.kind='GOODS_RECEIPT')::integer AS "receivedToday",

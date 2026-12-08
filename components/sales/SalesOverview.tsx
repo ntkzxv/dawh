@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback } from "react";
 import { ArrowRight, FilePlus2, ReceiptText, Search, Users } from "lucide-react";
 import SalesPageFrame from "@/components/sales/SalesPageFrame";
-import { Card, LinkButton } from "@/components/sales/SalesUi";
+import { Card, LinkButton, SalesActionSkeleton } from "@/components/sales/SalesUi";
 import { dataTableFrameClassName } from "@/components/common/DataTable";
 import { baht } from "@/components/sales/SalesTransactionsPage";
 import { SkeletonBox } from "@/components/loading_screen/SkeletonLoading";
@@ -12,25 +12,28 @@ import { useRemote } from "@/components/warehouse/Ui";
 import { salesApi } from "@/lib/api/sales";
 import { useTheme } from "@/context/ThemeContext";
 import { useAppLanguage } from "@/utils/language";
+import { Notice } from "@/components/warehouse/Ui";
 
 export default function SalesOverview() {
   const { theme } = useTheme();
   const isLight = theme === "light";
   const isThai = useAppLanguage() === "TH";
-  const { data, loading } = useRemote(useCallback((signal: AbortSignal) => salesApi.arOverview(signal), []));
+  const { data, loading, error } = useRemote(useCallback((signal: AbortSignal) => salesApi.arOverview(signal), []));
+  const waitingForData = loading && !data;
   const muted = "text-[var(--text-muted)]";
 
   return (
     <SalesPageFrame titleEn="Sales & Customer Receivables" titleTh="การขายและลูกหนี้ลูกค้า">
+      {error && <Notice tone="error">{error}</Notice>}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className={`max-w-xl text-sm ${muted}`}>
           {isThai
             ? "พื้นที่สำหรับรายการขาย ข้อมูลลูกค้า และยอดที่ลูกค้าค้างชำระ"
             : "A starting point for sales, customer records, and outstanding receivables."}
         </p>
-        <LinkButton href="/sales/transactions/new" icon={<FilePlus2 size={14} aria-hidden="true" />}>
+        {waitingForData ? <SalesActionSkeleton className="w-40" /> : <LinkButton href="/sales/transactions/new" icon={<FilePlus2 size={14} aria-hidden="true" />}>
           {isThai ? "บันทึกการขาย" : "Record a sale"}
-        </LinkButton>
+        </LinkButton>}
       </div>
 
       <section aria-label={isThai ? "สรุปข้อมูลการขาย" : "Sales summary"} className="grid gap-4 sm:grid-cols-3">
@@ -44,10 +47,10 @@ export default function SalesOverview() {
               <span className={`text-sm font-semibold ${muted}`}>{label}</span>
               <Icon size={17} className={muted} />
             </div>
-            {loading || value == null ? (
+            {waitingForData ? (
               <SkeletonBox className="h-8 w-32" />
             ) : (
-              <p className="font-mono text-2xl font-bold">{value}</p>
+              <p className="font-mono text-2xl font-bold">{value ?? "—"}</p>
             )}
           </article>
         ))}
@@ -56,19 +59,27 @@ export default function SalesOverview() {
       <Card
         title={isThai ? "รายการขายล่าสุด" : "Recent sales"}
         actions={
-          <Link href="/sales/transactions" className={`inline-flex items-center gap-1.5 text-xs font-medium transition hover:underline ${muted}`}>
+          waitingForData ? <SkeletonBox className="h-4 w-24 rounded-md" /> : <Link href="/sales/transactions" className={`inline-flex items-center gap-1.5 text-xs font-medium transition hover:underline ${muted}`}>
             {isThai ? "ดูรายการทั้งหมด" : "View all"}
             <ArrowRight size={14} />
           </Link>
         }
       >
-        <div className="flex min-h-48 flex-col items-center justify-center gap-2 text-center">
-          <ReceiptText size={36} className="text-zinc-400 opacity-60" />
-          <p className="text-sm font-medium">{isThai ? "ยังไม่มีรายการขาย" : "No sales yet"}</p>
-          <p className={`max-w-sm text-xs ${muted}`}>
-            {isThai ? "หน้านี้เป็นโครงเริ่มต้น ยังไม่ได้เชื่อมข้อมูลหรือฟอร์มบันทึกรายการ" : "This is the initial page scaffold; sales data and entry forms are not connected yet."}
-          </p>
-        </div>
+        {waitingForData ? (
+          <div className="flex min-h-48 flex-col items-center justify-center gap-3" role="status" aria-label={isThai ? "กำลังโหลดรายการขาย" : "Loading sales"}>
+            <SkeletonBox className="h-9 w-9 rounded-full" />
+            <SkeletonBox className="h-4 w-36 rounded-md" />
+            <SkeletonBox className="h-3 w-64 max-w-full rounded-md" />
+          </div>
+        ) : (
+          <div className="flex min-h-48 flex-col items-center justify-center gap-2 text-center">
+            <ReceiptText size={36} className="text-zinc-400 opacity-60" />
+            <p className="text-sm font-medium">{isThai ? "ยังไม่มีรายการขาย" : "No sales yet"}</p>
+            <p className={`max-w-sm text-xs ${muted}`}>
+              {isThai ? "หน้านี้เป็นโครงเริ่มต้น ยังไม่ได้เชื่อมข้อมูลหรือฟอร์มบันทึกรายการ" : "This is the initial page scaffold; sales data and entry forms are not connected yet."}
+            </p>
+          </div>
+        )}
       </Card>
     </SalesPageFrame>
   );

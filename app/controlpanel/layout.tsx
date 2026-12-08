@@ -174,12 +174,17 @@ export default function ControlPanelLayout({
               >
                 <Menu size={18} />
               </button>
-              <h1
-                className={`truncate text-[18px] font-bold tracking-tight sm:text-[19px] ${isLight ? "text-[#222222]" : "text-white"}`}
-                style={{ fontFamily: "var(--font-prompt), sans-serif" }}
-              >
-                {pageTitle}
-              </h1>
+              <div className="flex min-w-0 flex-col items-start gap-[1px]">
+                <p className={`text-[11px] leading-4 ${isLight ? "text-[#737D88]" : "text-[#E4E4E7]"}`}>
+                  {isThai ? "โมดูลแผงควบคุม" : "Control Panel module"}
+                </p>
+                <h1
+                  className={`truncate text-[18px] font-bold leading-[24px] tracking-tight sm:text-[19px] ${isLight ? "text-[#222222]" : "text-white"}`}
+                  style={{ fontFamily: "var(--font-prompt), sans-serif" }}
+                >
+                  {pageTitle}
+                </h1>
+              </div>
             </div>
           </motion.header>
         ) : (

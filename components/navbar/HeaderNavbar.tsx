@@ -1,13 +1,14 @@
 "use client";
 
 import React, { useState, useRef } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, UserRound } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useTheme } from "@/context/ThemeContext";
 import { getDawhLogo } from "@/config/brand";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAccountMenu } from "@/hooks/useAccountMenu";
 import DropdownMenu from "./DropdownMenu";
+import { SkeletonBox } from "@/components/loading_screen/SkeletonLoading";
 
 export interface HeaderNavbarProps {
   title?: string;
@@ -15,6 +16,7 @@ export interface HeaderNavbarProps {
   moduleLabel?: string;
   showOnMobile?: boolean;
   showLogo?: boolean;
+  logoSize?: "default" | "large";
   showAccount?: boolean;
   onNavigate?: (target: string) => void;
   onBack?: () => void;
@@ -28,6 +30,7 @@ export default function HeaderNavbar({
   moduleLabel,
   showOnMobile = false,
   showLogo = false,
+  logoSize = "default",
   showAccount = false,
   onNavigate,
   onBack,
@@ -44,7 +47,7 @@ export default function HeaderNavbar({
     onLangChange,
     onNavigate,
   });
-  const { profile, fullName, initials, accountSubtitle, isProfileLoaded, mounted } = accountMenu;
+  const { profile, fullName, accountSubtitle, isProfileLoaded, mounted } = accountMenu;
 
   // Check if current page is Workspace
   const isWorkspacePage =
@@ -126,7 +129,7 @@ export default function HeaderNavbar({
           <img
             src={getDawhLogo(theme, "horizontal")}
             alt="DAWH Logo"
-            className="h-[36px] sm:h-[40px] w-auto object-contain select-none"
+            className={`${logoSize === "large" ? "h-[46px] sm:h-[50px]" : "h-[36px] sm:h-[40px]"} w-auto object-contain select-none`}
             draggable={false}
           />
         </div>
@@ -175,10 +178,10 @@ export default function HeaderNavbar({
         >
           {/* Avatar Container with Real Avatar Image or Clean Monogram */}
           <div
-            className={`relative flex items-center justify-center w-[38px] h-[38px] rounded-full overflow-hidden shrink-0 border ${
+            className={`relative flex items-center justify-center w-[38px] h-[38px] rounded-full overflow-hidden shrink-0 ${
               isLight
-                ? "bg-slate-100 border-slate-300 text-slate-800"
-                : "bg-[var(--cards)] border-[#444444] text-[#E4E4E7]"
+                ? "bg-slate-100 text-slate-800"
+                : "bg-[var(--cards)] text-[#E4E4E7]"
             }`}
           >
             {mounted && profile.avatar_url ? (
@@ -189,11 +192,9 @@ export default function HeaderNavbar({
                 className="w-full h-full object-cover"
               />
             ) : mounted && (isProfileLoaded || fullName) ? (
-              <span className="font-bold text-[14px]" suppressHydrationWarning>
-                {initials || "U"}
-              </span>
+              <UserRound size={18} aria-hidden="true" />
             ) : (
-              <div className={`w-full h-full rounded-full animate-pulse ${isLight ? "bg-slate-200" : "bg-[#383838]"}`} />
+              <SkeletonBox className="size-full rounded-full" />
             )}
           </div>
 
@@ -241,13 +242,10 @@ export default function HeaderNavbar({
         <AnimatePresence>
           {isDropdownOpen && (
             <motion.div
-              initial={{ opacity: 0, y: -18, scale: 0.96 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -14, scale: 0.96 }}
-              transition={{
-                duration: 0.22,
-                ease: [0.16, 1, 0.3, 1],
-              }}
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.16, ease: "easeOut" }}
               className={`absolute right-0 mt-2 w-[280px] rounded-2xl border p-2 shadow-2xl z-50 origin-top-right ${
                 isLight
                   ? "bg-white border-[#E4E4E7] shadow-xl text-[#222222]"

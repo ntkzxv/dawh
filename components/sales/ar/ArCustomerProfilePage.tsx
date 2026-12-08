@@ -7,10 +7,10 @@ import DataTable, { type DataTableColumn } from "@/components/common/DataTable";
 import { SkeletonBox } from "@/components/loading_screen/SkeletonLoading";
 import { ContractsList, day, PaymentsList } from "@/components/sales/ar/ArLists";
 import SalesPageFrame from "@/components/sales/SalesPageFrame";
-import { Card, DetailRow, LoadMore, Segmented, TableFrame } from "@/components/sales/SalesUi";
+import { Card, DetailRow, SalesPagination, SalesSearchSkeleton, Segmented, TableFrame } from "@/components/sales/SalesUi";
 import { baht } from "@/components/sales/SalesTransactionsPage";
 import { Empty, Notice, useRemote } from "@/components/warehouse/Ui";
-import { useCursorResource } from "@/hooks/useCursorResource";
+import { useOffsetResource } from "@/hooks/useOffsetResource";
 import { salesApi, type CustomerProfile, type SaleSummary } from "@/lib/api/sales";
 import { useAppLanguage } from "@/utils/language";
 
@@ -21,6 +21,7 @@ export default function ArCustomerProfilePage({ customerId }: { customerId: numb
   const [tab, setTab] = useState<Tab>("info");
   const load = useCallback((signal: AbortSignal) => salesApi.customerProfile(customerId, signal), [customerId]);
   const { data: customer, loading, error } = useRemote<CustomerProfile>(load);
+  const profilePending = loading && !customer;
   const tabs: [Tab, string][] = [
     ["info", isThai ? "ข้อมูลส่วนตัว" : "Profile"],
     ["sales", isThai ? "ประวัติการซื้อ" : "Purchases"],
@@ -30,11 +31,11 @@ export default function ArCustomerProfilePage({ customerId }: { customerId: numb
   return (
     <SalesPageFrame titleEn="Customer profile" titleTh="ข้อมูลลูกค้า">
       {error && <Notice tone="error">{error}</Notice>}
-      <Link href="/sales/ar/customers" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-muted)] hover:underline">
+      {profilePending ? <SalesSearchSkeleton /> : <Link href="/sales/ar/customers" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-muted)] hover:underline">
         <ArrowLeft size={14} aria-hidden="true" />
         {isThai ? "ทะเบียนลูกค้า" : "Customer registry"}
-      </Link>
-      {loading || !customer ? (
+      </Link>}
+      {profilePending ? (
         <Card>
           <div role="status" aria-label={isThai ? "กำลังโหลดข้อมูล" : "Loading data"} className="space-y-2">
             <SkeletonBox className="h-6 w-56" />
@@ -42,6 +43,8 @@ export default function ArCustomerProfilePage({ customerId }: { customerId: numb
             <SkeletonBox className="h-4 w-2/3" />
           </div>
         </Card>
+      ) : !customer ? (
+        <Empty text={isThai ? "ไม่พบข้อมูลลูกค้า" : "Customer data is unavailable."} />
       ) : (
         <>
           <div>
@@ -90,8 +93,8 @@ function Info({ customer }: { customer: CustomerProfile }) {
 
 function Purchases({ customerId }: { customerId: number }) {
   const isThai = useAppLanguage() === "TH";
-  const load = useCallback((cursor: string | null, signal: AbortSignal) => salesApi.salesPage(cursor, "", signal, "", customerId), [customerId]);
-  const { items, page, loading, loadingMore, error, loadMore } = useCursorResource(load);
+  const load = useCallback((page: number, signal: AbortSignal) => salesApi.salesPage(page, "", signal, "", customerId), [customerId]);
+  const { items, page, currentPage, setCurrentPage, loading, error } = useOffsetResource(load);
   const columns: DataTableColumn<SaleSummary>[] = [
     { key: "record", header: isThai ? "เลขที่บิล" : "Bill no.", className: "font-mono", render: (row) => row.record_no },
     { key: "date", header: isThai ? "วันที่" : "Date", className: "font-mono", render: (row) => day(row.sold_on) },
@@ -106,14 +109,14 @@ function Purchases({ customerId }: { customerId: number }) {
         <DataTable
           columns={columns}
           data={items}
-          isLoading={loading}
+          isLoading={loading && page === null}
           keyExtractor={(row) => row.id}
           emptyIcon={<ReceiptText size={34} />}
           emptyTitle={isThai ? "ยังไม่มีประวัติการซื้อ" : "No purchases yet."}
           minWidth="640px"
         />
       </TableFrame>
-      <LoadMore show={page?.hasMore} loading={loadingMore} onClick={() => void loadMore()} />
+      <SalesPagination page={page} currentPage={currentPage} loading={loading} onPageChange={setCurrentPage} />
     </div>
   );
 }

@@ -7,13 +7,13 @@ import DataTable, { type DataTableColumn } from "@/components/common/DataTable";
 import { FilterDropdown } from "@/components/common/FilterDropdown";
 import SearchInput from "@/components/common/SearchInput";
 import SidePanel, { SidePanelAlert } from "@/components/common/SidePanel";
-import { DetailRow, LoadMore, MiniTable, PanelSection, TableFrame, Toolbar } from "@/components/sales/SalesUi";
+import { DetailRow, MiniTable, PanelSection, SalesFilterSkeleton, SalesPagination, SalesSearchSkeleton, TableFrame, Toolbar } from "@/components/sales/SalesUi";
 import { SkeletonBox } from "@/components/loading_screen/SkeletonLoading";
 import { baht, methodLabel, statusLabel } from "@/components/sales/SalesTransactionsPage";
 import { printReceiptHref } from "@/components/sales/PrintDocs";
 import { useDebouncedValue } from "@/components/sales/useDebouncedValue";
 import { Notice, useRemote } from "@/components/warehouse/Ui";
-import { useCursorResource } from "@/hooks/useCursorResource";
+import { useOffsetResource } from "@/hooks/useOffsetResource";
 import { salesApi, type ArPayment, type SaleDetail, type SaleSummary } from "@/lib/api/sales";
 import { useAppLanguage } from "@/utils/language";
 
@@ -116,10 +116,10 @@ export function ContractsList({ customerId = 0, initialSaleId = null }: { custom
   const [openOnly, setOpenOnly] = useState("true");
   const [selectedId, setSelectedId] = useState<number | null>(initialSaleId);
   const load = useCallback(
-    (cursor: string | null, signal: AbortSignal) => salesApi.contractsPage(cursor, query, signal, openOnly === "true", customerId),
+    (page: number, signal: AbortSignal) => salesApi.contractsPage(page, query, signal, openOnly === "true", customerId),
     [query, openOnly, customerId],
   );
-  const { items, page, loading, loadingMore, error, loadMore } = useCursorResource(load);
+  const { items, page, currentPage, setCurrentPage, loading, initialLoading, error } = useOffsetResource(load);
   const columns: DataTableColumn<SaleSummary>[] = [
     { key: "record", header: isThai ? "เลขที่สัญญา" : "Contract no.", className: "font-mono", render: (row) => row.record_no },
     { key: "customer", header: isThai ? "ลูกค้า" : "Customer", render: (row) => row.customer_name },
@@ -137,23 +137,23 @@ export function ContractsList({ customerId = 0, initialSaleId = null }: { custom
     <div className="space-y-4">
       {error && <Notice tone="error">{error}</Notice>}
       <Toolbar>
-        {!customerId && (
+        {!customerId && (initialLoading ? <SalesSearchSkeleton /> :
           <SearchInput value={search} onChange={setSearch} placeholder={isThai ? "ค้นหาเลขที่สัญญา ชื่อ หรือเบอร์โทร" : "Search contract no., name or phone"} aria-label={isThai ? "ค้นหาสัญญา" : "Search contracts"} clearLabel={isThai ? "ล้างคำค้นหา" : "Clear search"} width="w-full sm:w-72" />
         )}
-        <FilterDropdown
+        {initialLoading ? <SalesFilterSkeleton /> : <FilterDropdown
           value={openOnly}
           onChange={setOpenOnly}
           options={[
             { value: "true", label: isThai ? "ยังผ่อนอยู่" : "Open" },
             { value: "false", label: isThai ? "ทั้งหมด" : "All" },
           ]}
-        />
+        />}
       </Toolbar>
       <TableFrame>
         <DataTable
           columns={columns}
           data={items}
-          isLoading={loading}
+          isLoading={loading && page === null}
           keyExtractor={(row) => row.id}
           selectedKey={selectedId}
           onRowClick={(row) => setSelectedId(row.id)}
@@ -162,7 +162,7 @@ export function ContractsList({ customerId = 0, initialSaleId = null }: { custom
           minWidth="800px"
         />
       </TableFrame>
-      <LoadMore show={page?.hasMore} loading={loadingMore} onClick={() => void loadMore()} />
+      <SalesPagination page={page} currentPage={currentPage} loading={loading} onPageChange={setCurrentPage} />
       {selectedId && <ContractDetail saleId={selectedId} onClose={() => setSelectedId(null)} />}
     </div>
   );
@@ -174,10 +174,10 @@ export function PaymentsList({ customerId = 0 }: { customerId?: number }) {
   const query = useDebouncedValue(search);
   const [kind, setKind] = useState("");
   const load = useCallback(
-    (cursor: string | null, signal: AbortSignal) => salesApi.arPayments(cursor, query, signal, kind, customerId),
+    (page: number, signal: AbortSignal) => salesApi.arPayments(page, query, signal, kind, customerId),
     [query, kind, customerId],
   );
-  const { items, page, loading, loadingMore, error, loadMore } = useCursorResource(load);
+  const { items, page, currentPage, setCurrentPage, loading, initialLoading, error } = useOffsetResource(load);
   const columns: DataTableColumn<ArPayment>[] = [
     { key: "record", header: isThai ? "เลขที่ใบเสร็จ" : "Receipt no.", className: "font-mono", render: (row) => row.record_no },
     { key: "date", header: isThai ? "วันที่ชำระ" : "Paid on", className: "font-mono", render: (row) => day(row.paid_on) },
@@ -192,10 +192,10 @@ export function PaymentsList({ customerId = 0 }: { customerId?: number }) {
     <div className="space-y-4">
       {error && <Notice tone="error">{error}</Notice>}
       <Toolbar>
-        {!customerId && (
+        {!customerId && (initialLoading ? <SalesSearchSkeleton /> :
           <SearchInput value={search} onChange={setSearch} placeholder={isThai ? "ค้นหาเลขที่ใบเสร็จ บิล หรือชื่อ" : "Search receipt, bill or name"} aria-label={isThai ? "ค้นหาการชำระเงิน" : "Search payments"} clearLabel={isThai ? "ล้างคำค้นหา" : "Clear search"} width="w-full sm:w-72" />
         )}
-        <FilterDropdown
+        {initialLoading ? <SalesFilterSkeleton /> : <FilterDropdown
           value={kind}
           onChange={setKind}
           options={[
@@ -204,20 +204,20 @@ export function PaymentsList({ customerId = 0 }: { customerId?: number }) {
             { value: "DOWN_PAYMENT", label: kindLabel("DOWN_PAYMENT", isThai) },
             { value: "INSTALLMENT", label: kindLabel("INSTALLMENT", isThai) },
           ]}
-        />
+        />}
       </Toolbar>
       <TableFrame>
         <DataTable
           columns={columns}
           data={items}
-          isLoading={loading}
+          isLoading={loading && page === null}
           keyExtractor={(row) => row.id}
           emptyIcon={<Banknote size={34} />}
           emptyTitle={isThai ? "ไม่พบประวัติการชำระ" : "No payments found."}
           minWidth="800px"
         />
       </TableFrame>
-      <LoadMore show={page?.hasMore} loading={loadingMore} onClick={() => void loadMore()} />
+      <SalesPagination page={page} currentPage={currentPage} loading={loading} onPageChange={setCurrentPage} />
     </div>
   );
 }

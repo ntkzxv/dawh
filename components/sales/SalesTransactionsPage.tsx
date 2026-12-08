@@ -9,11 +9,11 @@ import { FilterDropdown } from "@/components/common/FilterDropdown";
 import SearchInput from "@/components/common/SearchInput";
 import SidePanel, { SidePanelAlert } from "@/components/common/SidePanel";
 import SalesPageFrame from "@/components/sales/SalesPageFrame";
-import { Badge, DetailRow, LinkButton, LoadMore, MiniTable, PanelSection, SalesField, TableFrame, Toolbar, useFormStyles } from "@/components/sales/SalesUi";
+import { Badge, DetailRow, LinkButton, MiniTable, PanelSection, SalesActionSkeleton, SalesField, SalesFilterSkeleton, SalesPagination, SalesSearchSkeleton, TableFrame, Toolbar, useFormStyles } from "@/components/sales/SalesUi";
 import { useDebouncedValue } from "@/components/sales/useDebouncedValue";
 import { SkeletonBox } from "@/components/loading_screen/SkeletonLoading";
 import { Notice, message, useRemote } from "@/components/warehouse/Ui";
-import { useCursorResource } from "@/hooks/useCursorResource";
+import { useOffsetResource } from "@/hooks/useOffsetResource";
 import { useNotification } from "@/context/NotificationContext";
 import { useOptionalWarehouseAccount } from "@/context/WarehouseAccountContext";
 import { salesApi, type SaleDetail, type SaleSummary } from "@/lib/api/sales";
@@ -39,10 +39,10 @@ export default function SalesTransactionsPage() {
   const [saleType, setSaleType] = useState("");
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const load = useCallback(
-    (cursor: string | null, signal: AbortSignal) => salesApi.salesPage(cursor, query, signal, saleType),
+    (page: number, signal: AbortSignal) => salesApi.salesPage(page, query, signal, saleType),
     [query, saleType],
   );
-  const { items, page, loading, loadingMore, error, refresh, loadMore } = useCursorResource(load);
+  const { items, page, currentPage, setCurrentPage, loading, initialLoading, error, refresh } = useOffsetResource(load);
 
   const columns: DataTableColumn<SaleSummary>[] = [
     { key: "record", header: isThai ? "เลขที่บิล" : "Bill no.", className: "font-mono", render: (row) => row.record_no },
@@ -68,20 +68,20 @@ export default function SalesTransactionsPage() {
       {error && <Notice tone="error">{error}</Notice>}
       <Toolbar
         actions={
-          <LinkButton href="/sales/transactions/new" icon={<FilePlus2 size={14} aria-hidden="true" />}>
+          initialLoading ? <SalesActionSkeleton className="w-40" /> : <LinkButton href="/sales/transactions/new" icon={<FilePlus2 size={14} aria-hidden="true" />}>
             {isThai ? "บันทึกการขาย" : "Record a sale"}
           </LinkButton>
         }
       >
-        <SearchInput
+        {initialLoading ? <SalesSearchSkeleton /> : <SearchInput
           value={search}
           onChange={setSearch}
           placeholder={isThai ? "ค้นหาเลขที่บิล ชื่อ หรือเบอร์โทร" : "Search bill no., name or phone"}
           aria-label={isThai ? "ค้นหารายการขาย" : "Search sales"}
           clearLabel={isThai ? "ล้างคำค้นหา" : "Clear search"}
           width="w-full sm:w-72"
-        />
-        <FilterDropdown
+        />}
+        {initialLoading ? <SalesFilterSkeleton /> : <FilterDropdown
           value={saleType}
           onChange={setSaleType}
           options={[
@@ -89,14 +89,14 @@ export default function SalesTransactionsPage() {
             { value: "CASH", label: typeLabel("CASH", isThai) },
             { value: "INSTALLMENT", label: typeLabel("INSTALLMENT", isThai) },
           ]}
-        />
+        />}
       </Toolbar>
 
       <TableFrame>
         <DataTable
           columns={columns}
           data={items}
-          isLoading={loading}
+          isLoading={loading && page === null}
           keyExtractor={(row) => row.id}
           selectedKey={selectedId}
           onRowClick={(row) => setSelectedId(row.id)}
@@ -105,7 +105,7 @@ export default function SalesTransactionsPage() {
           minWidth="800px"
         />
       </TableFrame>
-      <LoadMore show={page?.hasMore} loading={loadingMore} onClick={() => void loadMore()} />
+      <SalesPagination page={page} currentPage={currentPage} loading={loading} onPageChange={setCurrentPage} />
 
       {selectedId && (
         <SaleDetailPanel

@@ -116,8 +116,7 @@ export default function TransferScreen() {
     enabled: Boolean(warehouseCacheScope),
   });
   const activeData =
-    data?.requestedPage === page &&
-    data.requestedSearch === search &&
+    data?.requestedSearch === search &&
     data.requestedWarehouse === warehouseFilter &&
     data.requestedFrom === fromDate &&
     data.requestedTo === toDate

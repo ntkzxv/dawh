@@ -109,6 +109,19 @@ export default function WarehousePageTemplate({
   const isThai = appLang === "TH";
   const displayTitle = isThai ? (titleTh || titleEn) : (titleEn || titleTh);
   const isWarehouseRoute = routePath.startsWith("/warehouse");
+  const isSalesRoute = routePath.startsWith("/sales");
+  const isControlPanelRoute = routePath.startsWith("/controlpanel");
+  const moduleLabel = isThai
+    ? isWarehouseRoute
+      ? "โมดูลคลังสินค้า"
+      : isSalesRoute
+        ? "โมดูลการขาย"
+        : "โมดูลแผงควบคุม"
+    : isWarehouseRoute
+      ? "Warehouse module"
+      : isSalesRoute
+        ? "Sales module"
+        : "Control Panel module";
 
   // ตั้งค่าเริ่มต้นให้ซ่อนภาพรวมไว้เป็น Default
   const [isMetricsVisible, setIsMetricsVisible] = React.useState(false);
@@ -135,9 +148,9 @@ export default function WarehousePageTemplate({
         }`}
       >
         <div className="flex min-w-0 flex-col items-start gap-[1px]">
-          {isWarehouseRoute && (
+          {(isWarehouseRoute || isSalesRoute || isControlPanelRoute) && (
             <p className={`text-[11px] leading-4 ${isLight ? "text-[#737D88]" : "text-[#E4E4E7]"}`}>
-              {isThai ? "โมดูลคลังสินค้า" : "Warehouse module"}
+              {moduleLabel}
             </p>
           )}
           <h1
@@ -146,7 +159,7 @@ export default function WarehousePageTemplate({
             }`}
             style={{ fontFamily: "var(--font-prompt), sans-serif" }}
           >
-            {loading ? <SkeletonBox className="h-6 w-48 rounded-md" /> : displayTitle}
+            {displayTitle}
           </h1>
         </div>
 

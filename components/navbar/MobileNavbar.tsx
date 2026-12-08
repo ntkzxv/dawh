@@ -9,6 +9,7 @@ import { useLoading } from "@/components/loading_screen";
 import { getDawhLogo } from "@/config/brand";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAccountMenu } from "@/hooks/useAccountMenu";
+import { SkeletonBox } from "@/components/loading_screen/SkeletonLoading";
 
 interface SubTabItem {
   id: string;
@@ -43,17 +44,12 @@ export default function MobileNavbar({
 
   // Shared account menu logic
   const accountMenu = useAccountMenu();
-  const { profile, fullName, initials, isAdmin } = accountMenu;
+  const { profile, fullName, isAdmin, isProfileLoaded } = accountMenu;
 
   // Derive mobile-friendly profile shape from the shared hook
   const userProfile = useMemo(() => {
     const name = fullName || profile.email?.split("@")[0] || "Authorized Staff";
-    const parts = name.trim().split(" ");
-    const derivedInitials =
-      parts.length >= 2
-        ? `${parts[0][0]}${parts[1][0]}`.toUpperCase()
-        : name.slice(0, 2).toUpperCase();
-    const roleStr = profile.role || "Staff";
+    const roleStr = accountMenu.accountSubtitle || "Staff";
     const roleFormatted = roleStr
       .replace(/_/g, " ")
       .replace(/\b\w/g, (l: string) => l.toUpperCase());
@@ -63,10 +59,9 @@ export default function MobileNavbar({
       role: roleFormatted,
       department: profile.department || (isThai ? "ฝ่ายปฏิบัติการ" : "Operations"),
       avatarUrl: profile.avatar_url || null,
-      initials: derivedInitials || initials || "DA",
       isAdmin,
     };
-  }, [fullName, profile, initials, isAdmin, isThai]);
+  }, [fullName, profile, isAdmin, isThai, accountMenu.accountSubtitle]);
 
   // Close drawers on route change
   useEffect(() => {
@@ -322,7 +317,7 @@ export default function MobileNavbar({
                 style={{ boxSizing: "border-box" }}
               >
                 {/* Glow Avatar / Real Photo */}
-                <div className="w-[48px] h-[48px] rounded-full bg-[#2C2C2C] border-2 border-white shadow-[0_0_8px_#FFFFFF] flex items-center justify-center shrink-0 overflow-hidden">
+                <div className="w-[48px] h-[48px] rounded-full bg-[#2C2C2C] flex items-center justify-center shrink-0 overflow-hidden">
                   {userProfile.avatarUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
@@ -330,25 +325,22 @@ export default function MobileNavbar({
                       alt={userProfile.name}
                       className="w-full h-full object-cover"
                     />
+                  ) : !isProfileLoaded ? (
+                    <SkeletonBox className="size-full rounded-full" />
                   ) : (
-                    <span
-                      className="font-bold text-[16px] text-white"
-                      style={{ fontFamily: "'JetBrains Mono', monospace" }}
-                    >
-                      {userProfile.initials}
-                    </span>
+                    <UserCircle size={24} aria-hidden="true" className="text-white" />
                   )}
                 </div>
 
                 {/* Profile Details */}
                 <div className="space-y-1 flex-1 min-w-0">
                   <div className="flex items-center justify-between">
-                    <h4
+                    {!isProfileLoaded ? <div className="h-4 w-32 rounded animate-pulse bg-white/15" /> : <h4
                       className="font-bold text-[16px] text-white truncate"
                       style={{ fontFamily: "var(--font-prompt), sans-serif" }}
                     >
                       {userProfile.name}
-                    </h4>
+                    </h4>}
                     <button
                       onClick={() => setIsAccountSheetOpen(false)}
                       className="text-[var(--text-muted)] hover:text-white p-1"
@@ -356,17 +348,17 @@ export default function MobileNavbar({
                       <X size={16} />
                     </button>
                   </div>
-                  <span
+                  {!isProfileLoaded ? <div className="h-3 w-20 rounded animate-pulse bg-white/15" /> : <span
                     className="text-[11px] text-[var(--text-muted)] font-normal block font-mono"
                   >
                     {userProfile.employeeCode}
-                  </span>
+                  </span>}
                   <div className="flex items-center gap-1.5 pt-0.5 flex-wrap">
-                    <span
+                    {!isProfileLoaded ? <div className="h-4 w-14 rounded animate-pulse bg-white/15" /> : <span
                       className="px-1.5 py-0.5 bg-[#444444] rounded-[4px] text-[9px] font-bold text-white font-mono"
                     >
                       {userProfile.role}
-                    </span>
+                    </span>}
                     <span
                       className="px-1.5 py-0.5 border border-[#444444] rounded-[4px] text-[9px] font-bold text-[var(--text-muted)] font-mono"
                     >

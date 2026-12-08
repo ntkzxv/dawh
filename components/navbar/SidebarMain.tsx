@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronUp, LayoutGrid, Layers, RotateCw } from "lucide-react";
+import { ChevronLeft, ChevronUp, LayoutGrid, Layers, RotateCw, UserRound } from "lucide-react";
 import { useRouter, usePathname } from "next/navigation";
 import Image from "next/image";
 import { useTheme } from "@/context/ThemeContext";
@@ -11,6 +11,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useAccountMenu } from "@/hooks/useAccountMenu";
 import DropdownMenu from "./DropdownMenu";
 import { DAWH_LOGOS } from "@/config/brand";
+import { SkeletonBox } from "@/components/loading_screen/SkeletonLoading";
 
 export interface NavbarMainProps {
   children?: React.ReactNode;
@@ -81,7 +82,7 @@ export default function NavbarMain({
     },
     settingsPath,
   });
-  const { profile: accountProfile, fullName: userName, initials, accountSubtitle, isAdmin, mounted: accountMounted } = accountMenu;
+  const { profile: accountProfile, fullName: userName, accountSubtitle, isAdmin, mounted: accountMounted, isProfileLoaded } = accountMenu;
   const userAvatar = accountProfile.avatar_url || null;
 
   const [logoError, setLogoError] = useState(false);
@@ -241,8 +242,16 @@ export default function NavbarMain({
         {/* Sidebar logo */}
         {/* ======================================================== */}
         <div className={`flex flex-col items-center justify-center w-full overflow-hidden shrink-0 px-2.5 transition-all duration-700 ease-[cubic-bezier(0.4,0,0.2,1)] ${isMinimized ? "h-[88px]" : "h-[80px]"}`}>
-          <div
-            className={`relative flex items-center justify-center transition-all duration-700 ease-[cubic-bezier(0.4,0,0.2,1)] ${
+          <button
+            type="button"
+            aria-label={activeLang === "th" ? "เปิดศูนย์รวมโมดูล" : "Open Module Hub"}
+            title={activeLang === "th" ? "เปิดศูนย์รวมโมดูล" : "Open Module Hub"}
+            onClick={() => navigateWithLoading(
+              hubPath,
+              "กำลังเปิดศูนย์รวมโมดูล...",
+              "กำลังโหลดโมดูลและสิทธิ์การใช้งาน...",
+            )}
+            className={`relative flex items-center justify-center border-0 bg-transparent p-0 transition-all duration-700 ease-[cubic-bezier(0.4,0,0.2,1)] cursor-pointer ${
               isMinimized ? "w-[38px] h-[38px]" : "w-full h-[39px] scale-95"
             }`}
           >
@@ -287,7 +296,7 @@ export default function NavbarMain({
                 </span>
               </div>
             )}
-          </div>
+          </button>
         </div>
 
       {/* Smooth Divider below Logo */}
@@ -508,12 +517,12 @@ export default function NavbarMain({
               }`}
             >
               <div
-                className={`shrink-0 flex items-center justify-center overflow-hidden transition-all duration-700 ease-[cubic-bezier(0.4,0,0.2,1)] rounded-full border ${
+                className={`shrink-0 flex items-center justify-center overflow-hidden transition-all duration-700 ease-[cubic-bezier(0.4,0,0.2,1)] rounded-full ${
                   isMinimized ? "w-8 h-8" : "w-9 h-9"
                 } ${
                   isLight
-                    ? "bg-[#F1F5F9] border-[#E4E4E7] text-[#222222]"
-                    : "bg-white/10 text-[#FFFFFF] border-white/20"
+                    ? "bg-[#F1F5F9] text-[#222222]"
+                    : "bg-white/10 text-[#FFFFFF]"
                 }`}
               >
                 {accountMounted && userAvatar ? (
@@ -522,10 +531,10 @@ export default function NavbarMain({
                     alt={userName}
                     className="w-full h-full object-cover"
                   />
+                ) : !isProfileLoaded && !userName ? (
+                  <SkeletonBox className="size-full rounded-full" />
                 ) : (
-                  <span className="font-bold text-xs">
-                    {userName?.charAt(0)?.toUpperCase() || "U"}
-                  </span>
+                  <UserRound size={17} aria-hidden="true" />
                 )}
               </div>
 
@@ -537,20 +546,20 @@ export default function NavbarMain({
                     : "max-w-[130px] opacity-100 translate-x-0 duration-350 delay-100"
                 }`}
               >
-                <p
+                {!isProfileLoaded && !userName ? <div className={`h-3.5 w-24 rounded animate-pulse ${isLight ? "bg-slate-200" : "bg-white/15"}`} /> : <p
                   className={`text-[13px] font-semibold truncate leading-tight ${
                     isLight ? "text-[#222222]" : "text-[#FFFFFF]"
                   }`}
                 >
                   {userName}
-                </p>
-                <p
+                </p>}
+                {!isProfileLoaded && !userName ? <div className={`mt-1 h-3 w-16 rounded animate-pulse ${isLight ? "bg-slate-200" : "bg-white/15"}`} /> : <p
                   className={`text-[11.5px] truncate leading-tight mt-0.5 ${
                     isLight ? "text-[#383838]" : "text-[var(--text-secondary)]"
                   }`}
                 >
                   {accountSubtitle}
-                </p>
+                </p>}
               </div>
 
               {/* Expand/Collapse Chevron Indicator */}

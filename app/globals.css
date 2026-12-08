@@ -274,22 +274,8 @@ html {
   scroll-behavior: smooth;
 }
 
-html:has(.landing-snap-root) {
-  scroll-snap-type: y mandatory;
-}
-
-.landing-snap-panel {
-  scroll-snap-align: start;
-  scroll-snap-stop: always;
-}
-
-.landing-snap-stop {
-  scroll-snap-align: start;
-  scroll-snap-stop: always;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  html:has(.landing-snap-root) {
+  html {
     scroll-behavior: auto;
   }
 }

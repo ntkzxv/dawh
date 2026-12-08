@@ -1,5 +1,7 @@
 # Documentation
 
+- [ThaiTerm migration assessment](thaiterm-data-migration-assessment.md) — preliminary file findings and safe integration steps; no implementation is authorized yet.
+
 ## Current guide
 
 - [DAWH product and engineering guide](DAWH.md) is the current project reference.

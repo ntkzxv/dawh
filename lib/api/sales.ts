@@ -177,41 +177,41 @@ export type CustomerProfile = Customer & {
   summary: { cash_count: number; installment_count: number; total_purchased: string; outstanding: string; overdue_amount: string };
 };
 
-async function listPage<T>(path: string, cursor: string | null, query: string, signal?: AbortSignal, extra: Record<string, string> = {}): Promise<ApiListPage<T>> {
-  const params = new URLSearchParams({ limit: String(WAREHOUSE_TABLE_PAGE_SIZE), ...extra });
-  if (cursor) params.set("cursor", cursor);
+async function listPage<T>(path: string, page: number, query: string, signal?: AbortSignal, extra: Record<string, string> = {}): Promise<ApiListPage<T>> {
+  const params = new URLSearchParams({ page: String(page), limit: String(WAREHOUSE_TABLE_PAGE_SIZE), ...extra });
   if (query.trim()) params.set("q", query.trim());
   const response = await apiGet<T[]>(`${path}?${params}`, { signal });
-  if (!response.page) throw new Error("List response has no page information.");
+  if (response.page?.page == null || response.page.total == null)
+    throw new Error("List response has no offset pagination information.");
   return { items: response.data, page: response.page };
 }
 
 export const salesApi = {
-  customersPage: (cursor: string | null, query: string, signal?: AbortSignal) =>
-    listPage<Customer>("/api/sales/customers", cursor, query, signal),
+  customersPage: (page: number, query: string, signal?: AbortSignal) =>
+    listPage<Customer>("/api/sales/customers", page, query, signal),
   createCustomer: async (body: CustomerInput) =>
     (await apiPost<Customer>("/api/sales/customers", body)).data,
   updateCustomer: async (id: number, body: Partial<CustomerInput>) =>
     (await apiPatch<Customer>(`/api/sales/customers/${id}`, body)).data,
-  salesPage: (cursor: string | null, query: string, signal?: AbortSignal, saleType = "", customerId = 0) =>
-    listPage<SaleSummary>("/api/sales/bills", cursor, query, signal, {
+  salesPage: (page: number, query: string, signal?: AbortSignal, saleType = "", customerId = 0) =>
+    listPage<SaleSummary>("/api/sales/bills", page, query, signal, {
       ...(saleType ? { saleType } : {}),
       ...(customerId ? { customerId: String(customerId) } : {}),
     }),
-  openInstallments: (cursor: string | null, query: string, signal?: AbortSignal) =>
-    listPage<SaleSummary>("/api/sales/bills", cursor, query, signal, { saleType: "INSTALLMENT", open: "true" }),
+  openInstallments: (page: number, query: string, signal?: AbortSignal) =>
+    listPage<SaleSummary>("/api/sales/bills", page, query, signal, { saleType: "INSTALLMENT", open: "true" }),
   // A/R views: contracts = installment bills, open=true hides closed ones.
-  contractsPage: (cursor: string | null, query: string, signal: AbortSignal | undefined, openOnly: boolean, customerId = 0) =>
-    listPage<SaleSummary>("/api/sales/bills", cursor, query, signal, {
+  contractsPage: (page: number, query: string, signal: AbortSignal | undefined, openOnly: boolean, customerId = 0) =>
+    listPage<SaleSummary>("/api/sales/bills", page, query, signal, {
       saleType: "INSTALLMENT",
       ...(openOnly ? { open: "true" } : {}),
       ...(customerId ? { customerId: String(customerId) } : {}),
     }),
   arOverview: async (signal?: AbortSignal) => (await apiGet<ArOverview>("/api/sales/ar/overview", { signal })).data,
-  arOverdue: (cursor: string | null, query: string, signal?: AbortSignal) =>
-    listPage<OverdueInstallment>("/api/sales/ar/overdue", cursor, query, signal),
-  arPayments: (cursor: string | null, query: string, signal?: AbortSignal, kind = "", customerId = 0) =>
-    listPage<ArPayment>("/api/sales/ar/payments", cursor, query, signal, {
+  arOverdue: (page: number, query: string, signal?: AbortSignal) =>
+    listPage<OverdueInstallment>("/api/sales/ar/overdue", page, query, signal),
+  arPayments: (page: number, query: string, signal?: AbortSignal, kind = "", customerId = 0) =>
+    listPage<ArPayment>("/api/sales/ar/payments", page, query, signal, {
       ...(kind ? { kind } : {}),
       ...(customerId ? { customerId: String(customerId) } : {}),
     }),

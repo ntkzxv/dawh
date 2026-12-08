@@ -61,7 +61,7 @@ type PendingNavigation = {
 
 interface LoadingContextType {
   isLoading: boolean;
-  startLoading: (options?: { exitTransition?: "slide" | "fade"; duration?: number }) => void;
+  startLoading: (options?: { exitTransition?: "slide" | "fade"; duration?: number; timeoutMs?: number }) => void;
   stopLoading: () => void;
   navigateWithLoading: (
     url: string,
@@ -227,7 +227,7 @@ export function LoadingProvider({
   }, [clearAllTimers, setIsNavigationReady, setPendingNavigation]);
 
   const startLoading = useCallback(
-    (options?: { exitTransition?: "slide" | "fade"; duration?: number }) => {
+    (options?: { exitTransition?: "slide" | "fade"; duration?: number; timeoutMs?: number }) => {
       const pendingNavigation = pendingNavigationRef.current;
       clearAllTimers();
       setPendingNavigation(null);
@@ -244,16 +244,20 @@ export function LoadingProvider({
         navigationTimerRef.current = null;
       }, 150);
 
-      // Hide stale navigation feedback if an operation never completes.
-      watchdogTimerRef.current = setTimeout(() => {
-        setIsExiting(true);
-        exitTimerRef.current = setTimeout(() => {
-          setIsNavLoading(false);
-          setIsExiting(false);
-          setExitTransition("slide");
-          exitTimerRef.current = null;
-        }, 160);
-      }, 15_000);
+      const timeoutMs = options?.timeoutMs ?? 15_000;
+      if (timeoutMs > 0) {
+        // Hide stale loading feedback by default; callers can opt into waiting
+        // for an external navigation to finish before releasing the overlay.
+        watchdogTimerRef.current = setTimeout(() => {
+          setIsExiting(true);
+          exitTimerRef.current = setTimeout(() => {
+            setIsNavLoading(false);
+            setIsExiting(false);
+            setExitTransition("slide");
+            exitTimerRef.current = null;
+          }, 160);
+        }, timeoutMs);
+      }
     },
     [clearAllTimers, setIsNavigationReady, setPendingNavigation]
   );

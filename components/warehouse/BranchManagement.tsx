@@ -52,11 +52,18 @@ export default function BranchManagement() {
     const params = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE) });
     if (debouncedSearch.trim()) params.set("q", debouncedSearch.trim());
     if (statusFilter !== "all") params.set("status", statusFilter);
-    return warehouseApi.catalogPage("branches", params, signal);
+    return {
+      ...await warehouseApi.catalogPage("branches", params, signal),
+      requestedSearch: debouncedSearch.trim(),
+      requestedStatus: statusFilter,
+    };
   }, [page, debouncedSearch, statusFilter]);
   const { data, loading, error, refresh } = useRemote(loadBranches);
-  const rows = data?.items ?? [];
-  const totalPages = Math.ceil((data?.page.total ?? 0) / PAGE_SIZE);
+  const activeData = data?.requestedSearch === debouncedSearch.trim() && data.requestedStatus === statusFilter
+    ? data
+    : null;
+  const rows = activeData?.items ?? [];
+  const totalPages = Math.ceil((activeData?.page.total ?? 0) / PAGE_SIZE);
   const activeFilterCount = Number(statusFilter !== "all");
 
   useEffect(() => {
@@ -157,14 +164,14 @@ export default function BranchManagement() {
       <div className="space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            {loading ? <SkeletonBox className="h-9 w-full rounded-md sm:w-72" /> : <SearchInput
+            {loading && !activeData ? <SkeletonBox className="h-9 w-full rounded-md sm:w-72" /> : <SearchInput
               value={search}
               onChange={(value) => { setSearch(value); setPage(1); }}
               placeholder={isThai ? "ค้นหารหัสหรือชื่อสาขา" : "Search branch code or name"}
               aria-label={isThai ? "ค้นหาสาขา" : "Search branches"}
               width="w-full sm:w-72"
             />}
-            {loading ? <SkeletonBox className="h-[33px] w-[104px] rounded-md" /> : <div className="relative shrink-0" ref={filtersRef}>
+            {loading && !activeData ? <SkeletonBox className="h-[33px] w-[104px] rounded-md" /> : <div className="relative shrink-0" ref={filtersRef}>
             <FilterButton
               controls="branches-filter-panel"
               expanded={filtersOpen}
@@ -212,7 +219,7 @@ export default function BranchManagement() {
             </div>}
           </div>
           {canEdit && (
-            loading ? <SkeletonBox className="h-9 w-32 rounded-xl sm:ml-auto" /> : <CommonButton variant="primary" onClick={openCreate} className="shrink-0 sm:ml-auto" icon={<Plus size={14} />}>
+            loading && !activeData ? <SkeletonBox className="h-9 w-32 rounded-xl sm:ml-auto" /> : <CommonButton variant="primary" onClick={openCreate} className="shrink-0 sm:ml-auto" icon={<Plus size={14} />}>
               {isThai ? "เพิ่มสาขา" : "Add branch"}
             </CommonButton>
           )}
@@ -222,7 +229,7 @@ export default function BranchManagement() {
             columns={columns}
             data={rows}
             keyExtractor={(branch) => branch.id}
-            isLoading={loading}
+            isLoading={loading && !activeData}
             skeletonRowCount={6}
             minWidth="760px"
             className="w-full"
@@ -230,8 +237,8 @@ export default function BranchManagement() {
             emptyTitle={search.trim() || statusFilter !== "all" ? (isThai ? "ไม่พบสาขาที่ตรงกับคำค้นหาหรือตัวกรอง" : "No branches match the search or filters") : (isThai ? "ยังไม่มีสาขา" : "No branches yet")}
           />
         </section>
-        {loading ? <SkeletonBox className="ml-auto h-9 w-64 rounded-xl" /> : (data?.page.total ?? 0) > 0 && (
-          <Pagination currentPage={page} totalPages={totalPages} totalItems={data?.page.total ?? 0} pageSize={PAGE_SIZE} onPageChange={setPage} className="px-1" />
+        {loading && !activeData ? <SkeletonBox className="ml-auto h-9 w-64 rounded-xl" /> : (activeData?.page.total ?? 0) > 0 && (
+          <Pagination currentPage={page} totalPages={totalPages} totalItems={activeData?.page.total ?? 0} pageSize={PAGE_SIZE} onPageChange={setPage} className="px-1" />
         )}
       </div>
 
