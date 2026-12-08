@@ -153,8 +153,8 @@ export function FormCustomSelect({
             : isInvalid
             ? "border-red-500 bg-red-50/10"
             : isLight
-            ? "bg-[var(--canvas)] border-[#737D88] text-[#222222] hover:bg-[var(--canvas)]"
-            : "bg-[var(--canvas)] border-[#E4E4E7] text-[#F4F4F5] hover:bg-[var(--canvas)]"
+            ? "bg-[var(--canvas)] border-[#CBD5E1] text-[#222222] hover:bg-[var(--canvas)]"
+            : "bg-[var(--canvas)] border-[#444444] text-[#F4F4F5] hover:bg-[var(--canvas)]"
         }`}
       >
         <div className="flex items-center gap-2 truncate">

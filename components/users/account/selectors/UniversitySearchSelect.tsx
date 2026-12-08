@@ -102,7 +102,7 @@ export function UniversitySearchSelect({
         <div
           className={`p-3 rounded-xl border flex items-center justify-between gap-3 transition-all ${
             isLight
-              ? "bg-[var(--canvas)] border-[#E4E4E7] hover:border-[#222222]"
+              ? "bg-[var(--canvas)] border-[#CBD5E1] hover:border-[#222222]"
               : "bg-[var(--canvas)] border-[#444444] hover:border-white"
           }`}
         >
@@ -169,8 +169,8 @@ export function UniversitySearchSelect({
               }
               className={`w-full p-2.5 pl-9 pr-8 rounded-lg border text-xs outline-none transition-all ${
                 isLight
-                  ? "bg-[var(--canvas)] border-[#737D88] text-[#222222] focus:border-[#222222]"
-                  : "bg-[var(--canvas)] border-[#E4E4E7] text-[#F4F4F5] focus:border-white"
+                  ? "bg-[var(--canvas)] border-[#CBD5E1] text-[#222222] focus:border-[#222222]"
+                  : "bg-[var(--canvas)] border-[#444444] text-[#F4F4F5] focus:border-white"
               }`}
             />
             <div
@@ -313,7 +313,7 @@ export function UniversitySearchSelect({
               onChange={(e) => onChange(e.target.value, valueEn || "")}
               placeholder={isThai ? "ระบุชื่อสถาบันภาษาไทย" : "Thai Institution Name"}
               className={`p-2.5 rounded-lg border text-xs outline-none ${
-                isLight ? "bg-[var(--canvas)] border-[#737D88] text-[#222222]" : "bg-[var(--canvas)] border-[#444444] text-white"
+                isLight ? "bg-[var(--canvas)] border-[#CBD5E1] text-[#222222]" : "bg-[var(--canvas)] border-[#444444] text-white"
               }`}
               autoFocus
             />
@@ -329,7 +329,7 @@ export function UniversitySearchSelect({
               onChange={(e) => onChange(valueTh || "", e.target.value)}
               placeholder="English Institution Name"
               className={`p-2.5 rounded-lg border text-xs outline-none ${
-                isLight ? "bg-[var(--canvas)] border-[#737D88] text-[#222222]" : "bg-[var(--canvas)] border-[#444444] text-white"
+                isLight ? "bg-[var(--canvas)] border-[#CBD5E1] text-[#222222]" : "bg-[var(--canvas)] border-[#444444] text-white"
               }`}
             />
           </div>

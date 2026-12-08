@@ -97,6 +97,7 @@ export default function AccountProfile() {
       <div className="shrink-0 w-full z-40">
         <HeaderNavbar
           showLogo
+          logoSize="large"
           showAccount
           title={
             isThai
@@ -1305,7 +1306,7 @@ function EditableAccountField({
   const className = `w-full p-2.5 ${multiline ? "min-h-[56px] resize-y leading-relaxed" : "h-[38px]"} rounded-[8px] border text-[12.5px] outline-none transition-all bg-[var(--canvas)] ${
     isLight
       ? "border-[#CBD5E1] text-[#222222] focus:border-[#222222] focus:ring-1 focus:ring-[#222222]"
-      : "border-[#E4E4E7] text-[#F4F4F5] focus:border-white focus:ring-1 focus:ring-white"
+      : "border-[#444444] text-[#F4F4F5] focus:border-white focus:ring-1 focus:ring-white"
   }`;
   return (
     <div className="flex flex-col items-start gap-1">
