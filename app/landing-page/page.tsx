@@ -80,93 +80,106 @@ function ScrollFadeCard({
 }
 
 function InteractiveLandingBackground({ isDark }: { isDark: boolean }) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const spotlightRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    const context = canvas?.getContext("2d", { alpha: true });
-    if (!canvas || !context) return;
+    const spotlight = spotlightRef.current;
+    if (!spotlight) return;
 
-    const pointer = { x: -1000, y: -1000, currentX: -1000, currentY: -1000 };
     const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let width = 0;
-    let height = 0;
+    const pointer = {
+      x: window.innerWidth * 0.5,
+      y: window.innerHeight * 0.35,
+      currentX: window.innerWidth * 0.5,
+      currentY: window.innerHeight * 0.35,
+      active: false,
+    };
     let frame = 0;
 
-    const resize = () => {
-      window.cancelAnimationFrame(frame);
-      const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
-      width = window.innerWidth;
-      height = window.innerHeight;
-      canvas.width = Math.round(width * ratio);
-      canvas.height = Math.round(height * ratio);
-      canvas.style.width = `${width}px`;
-      canvas.style.height = `${height}px`;
-      context.setTransform(ratio, 0, 0, ratio, 0, 0);
-      draw(performance.now());
-    };
-
-    const draw = (time: number) => {
-      context.clearRect(0, 0, width, height);
+    const update = () => {
       pointer.currentX += (pointer.x - pointer.currentX) * 0.075;
       pointer.currentY += (pointer.y - pointer.currentY) * 0.075;
-      const color = isDark ? "255,255,255" : "34,34,34";
-      const step = width < 640 ? 16 : 12;
-      const waveBands = 6;
+      spotlight.style.transform = `translate3d(${pointer.currentX}px, ${pointer.currentY}px, 0) translate(-50%, -50%)`;
 
-      for (let band = 0; band < waveBands; band += 1) {
-        const baseY = (height * (band + 1)) / (waveBands + 1);
-        context.beginPath();
-
-        for (let x = 0; x <= width + step; x += step) {
-          const ambient = Math.sin(x * 0.006 + time * 0.00024 + band * 1.1) * 7
-            + Math.sin(x * 0.0027 - time * 0.00019 + band * 0.72) * 5;
-          const distance = Math.hypot(x - pointer.currentX, baseY - pointer.currentY);
-          const ripple = Math.sin(distance * 0.075 - time * 0.005) * Math.exp(-distance / 230) * 12;
-          const y = baseY + ambient + ripple;
-          if (x === 0) context.moveTo(x, y);
-          else context.lineTo(x, y);
-        }
-
-        const localRippleStrength = Math.exp(-Math.abs(baseY - pointer.currentY) / 230);
-        context.strokeStyle = `rgba(${color}, ${(isDark ? 0.095 : 0.065) + localRippleStrength * (isDark ? 0.055 : 0.075)})`;
-        context.lineWidth = band % 2 === 0 ? 1 : 0.7;
-        context.stroke();
+      const dx = Math.abs(pointer.x - pointer.currentX);
+      const dy = Math.abs(pointer.y - pointer.currentY);
+      if (!prefersReducedMotion.matches && (dx > 0.25 || dy > 0.25)) {
+        frame = window.requestAnimationFrame(update);
+      } else {
+        frame = 0;
       }
+    };
 
-      if (!prefersReducedMotion.matches) frame = window.requestAnimationFrame(draw);
+    const schedule = () => {
+      if (prefersReducedMotion.matches) {
+        spotlight.style.transform = `translate3d(${pointer.x}px, ${pointer.y}px, 0) translate(-50%, -50%)`;
+        return;
+      }
+      if (!frame) frame = window.requestAnimationFrame(update);
     };
 
     const handlePointerMove = (event: PointerEvent) => {
       if (event.pointerType !== "mouse") return;
       pointer.x = event.clientX;
       pointer.y = event.clientY;
-    };
-    const handlePointerLeave = () => {
-      pointer.x = -1000;
-      pointer.y = -1000;
-    };
-    const handleMotionPreference = () => {
-      window.cancelAnimationFrame(frame);
-      draw(performance.now());
+      if (!pointer.active) {
+        pointer.active = true;
+        spotlight.style.opacity = "1";
+      }
+      schedule();
     };
 
-    window.addEventListener("resize", resize);
+    const handlePointerLeave = () => {
+      pointer.active = false;
+      spotlight.style.opacity = "0";
+    };
+
+    spotlight.style.transform = `translate3d(${pointer.currentX}px, ${pointer.currentY}px, 0) translate(-50%, -50%)`;
+
     window.addEventListener("pointermove", handlePointerMove, { passive: true });
+    document.addEventListener("mouseleave", handlePointerLeave);
     window.addEventListener("blur", handlePointerLeave);
-    prefersReducedMotion.addEventListener("change", handleMotionPreference);
-    resize();
 
     return () => {
-      window.cancelAnimationFrame(frame);
-      window.removeEventListener("resize", resize);
+      if (frame) window.cancelAnimationFrame(frame);
       window.removeEventListener("pointermove", handlePointerMove);
+      document.removeEventListener("mouseleave", handlePointerLeave);
       window.removeEventListener("blur", handlePointerLeave);
-      prefersReducedMotion.removeEventListener("change", handleMotionPreference);
     };
-  }, [isDark]);
+  }, []);
 
-  return <canvas ref={canvasRef} className="pointer-events-none fixed inset-0 z-0" aria-hidden="true" />;
+  return (
+    <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
+      {/* Ambient top-left soft aura */}
+      <div
+        className="absolute -top-40 -left-32 h-[520px] w-[520px] rounded-full blur-3xl transition-colors duration-700"
+        style={{
+          background: isDark
+            ? "radial-gradient(circle, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0.015) 45%, transparent 72%)"
+            : "radial-gradient(circle, rgba(15, 23, 42, 0.045) 0%, rgba(15, 23, 42, 0.015) 45%, transparent 72%)",
+        }}
+      />
+      {/* Ambient bottom-right soft aura */}
+      <div
+        className="absolute -right-32 -bottom-40 h-[560px] w-[560px] rounded-full blur-3xl transition-colors duration-700"
+        style={{
+          background: isDark
+            ? "radial-gradient(circle, rgba(226, 232, 240, 0.045) 0%, rgba(255, 255, 255, 0.012) 45%, transparent 72%)"
+            : "radial-gradient(circle, rgba(51, 65, 85, 0.04) 0%, rgba(15, 23, 42, 0.012) 45%, transparent 72%)",
+        }}
+      />
+      {/* Interactive pointer-following spotlight aura */}
+      <div
+        ref={spotlightRef}
+        className="fixed top-0 left-0 h-[620px] w-[620px] rounded-full opacity-0 blur-3xl will-change-transform transition-opacity duration-500"
+        style={{
+          background: isDark
+            ? "radial-gradient(circle, rgba(255, 255, 255, 0.085) 0%, rgba(226, 232, 240, 0.035) 36%, transparent 70%)"
+            : "radial-gradient(circle, rgba(15, 23, 42, 0.065) 0%, rgba(71, 85, 105, 0.025) 38%, transparent 70%)",
+        }}
+      />
+    </div>
+  );
 }
 
 // --- Main Landing Page Component ---
