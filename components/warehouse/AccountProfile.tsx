@@ -97,6 +97,7 @@ export default function AccountProfile() {
       <div className="shrink-0 w-full z-40">
         <HeaderNavbar
           showLogo
+          logoSize="large"
           showAccount
           title={
             isThai
