@@ -50,11 +50,12 @@ export function useRemote<T>(
   useEffect(() => {
     if (!enabled) return;
     let active = true;
-    if (resetDataOnLoadChange) {
-      setData(null);
-      setError(null);
-    }
     queueMicrotask(() => {
+      if (!active) return;
+      if (resetDataOnLoadChange) {
+        setData(null);
+        setError(null);
+      }
       if (active) void refresh();
     });
     return () => {

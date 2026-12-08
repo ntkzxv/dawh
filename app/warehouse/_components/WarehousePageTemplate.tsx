@@ -144,7 +144,7 @@ export default function WarehousePageTemplate({
             className={`truncate max-w-full text-[18px] sm:text-[19px] font-bold leading-[24px] tracking-tight ${
               isLight ? "text-[#222222]" : "text-[#FFFFFF]"
             }`}
-            style={{ fontFamily: "var(--font-geist-sans), sans-serif" }}
+            style={{ fontFamily: "var(--font-prompt), sans-serif" }}
           >
             {loading ? <SkeletonBox className="h-6 w-48 rounded-md" /> : displayTitle}
           </h1>

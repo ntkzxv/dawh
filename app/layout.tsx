@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono, Outfit, Prompt } from "next/font/google";
+import { Geist_Mono, Prompt } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/context/ThemeContext";
 import {
@@ -9,18 +9,8 @@ import {
 import { NotificationProvider } from "@/context/NotificationContext";
 import { WarehouseAccountProvider } from "@/context/WarehouseAccountContext";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
-const outfit = Outfit({
-  variable: "--font-outfit",
   subsets: ["latin"],
 });
 
@@ -92,7 +82,7 @@ export default function RootLayout({
     <html
       lang="en"
       data-scroll-behavior="smooth"
-      className={`${geistSans.variable} ${geistMono.variable} ${outfit.variable} ${prompt.variable} h-full antialiased`}
+      className={`${geistMono.variable} ${prompt.variable} h-full antialiased`}
     >
       <head>
         <link rel="icon" href={ICON_URL} sizes="any" type="image/png" />

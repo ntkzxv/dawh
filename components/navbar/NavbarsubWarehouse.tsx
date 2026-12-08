@@ -2,23 +2,7 @@
 
 import React, { useEffect, useState, useRef } from "react";
 import Link from "next/link";
-import {
-  LayoutDashboard,
-  Activity,
-  Box,
-  Package,
-  ArrowLeftRight,
-  AlertTriangle,
-  Boxes,
-  Building2,
-  Users,
-  ArrowDownLeft,
-  Sparkles,
-  History,
-  ChevronDown,
-  Truck,
-  Warehouse,
-} from "lucide-react";
+import { LayoutDashboard, Activity, Box, Package, ArrowLeftRight, Boxes, Building2, Users, ArrowDownLeft, History, ChevronDown, Truck, Warehouse } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useTheme } from "@/context/ThemeContext";
 import { useAppLanguage } from "@/utils/language";

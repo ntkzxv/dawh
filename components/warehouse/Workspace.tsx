@@ -22,7 +22,9 @@ import { useOptionalWarehouseAccount } from "@/context/WarehouseAccountContext";
 import DropdownMenu from "@/components/navbar/DropdownMenu";
 import { Notice } from "./Ui";
 import { apiGet } from "@/lib/api/client";
-import type { ManagedModuleKey, ModuleStatus } from "@/lib/contracts/module-status";
+import { salesApi } from "@/lib/api/sales";
+import { warehouseApi } from "@/lib/api/warehouse";
+import { HIDDEN_MODULE_KEYS, type ManagedModuleKey, type ModuleStatus } from "@/lib/contracts/module-status";
 
 const workspaceModules = [
   {
@@ -75,6 +77,11 @@ const workspaceModules = [
   },
 ] as const;
 
+const cardExtras: Partial<Record<string, { action: string; actionTh: string; figure: string; figureTh: string }>> = {
+  warehouse: { action: "Open warehouse", actionTh: "เปิดคลังสินค้า", figure: "open purchase orders", figureTh: "ใบสั่งซื้อที่ยังเปิดอยู่" },
+  sales: { action: "Open sales", actionTh: "เปิดงานขาย", figure: "overdue installments", figureTh: "งวดเกินกำหนด" },
+};
+
 export default function Workspace() {
   const { isLoading } = useLoading();
   const reduceMotion = useReducedMotion();
@@ -94,11 +101,12 @@ export default function Workspace() {
     sales: true,
     reports: false,
   });
+  const [figures, setFigures] = useState<Record<string, number | undefined>>({});
   const accountRef = useRef<HTMLDivElement>(null);
   const profileRole = me
     ? getWarehouseRoleLabel(me.role, isThai ? "TH" : "EN")
     : "";
-  const profileName = accountMenu.fullName || "Horizon Logistics";
+  const profileName = accountMenu.fullName || "DAWH";
   const profileInitial = accountMenu.initials || "H";
 
   useEffect(() => {
@@ -133,7 +141,32 @@ export default function Workspace() {
   }, [me]);
 
   useEffect(() => {
-    setModuleUnavailable(new URLSearchParams(window.location.search).has("moduleUnavailable"));
+    if (!me) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    // One live number per card; a failed or closed module simply shows no figure.
+    void warehouseApi
+      .overview(signal)
+      .then((data) => setFigures((current) => ({ ...current, warehouse: data.openPurchaseOrders })))
+      .catch(() => {});
+    if (me.role !== "EMPLOYEE") {
+      void salesApi
+        .arOverview(signal)
+        .then((data) => setFigures((current) => ({ ...current, sales: data.overdue_count })))
+        .catch(() => {});
+    }
+    return () => controller.abort();
+  }, [me]);
+
+  useEffect(() => {
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      setModuleUnavailable(new URLSearchParams(window.location.search).has("moduleUnavailable"));
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   if (!loading && !me && !isLoading)
@@ -152,26 +185,22 @@ export default function Workspace() {
     >
       <WorkspaceAuthBackground theme={theme} />
       <motion.header
-        initial={reduceMotion ? false : { y: -24, opacity: 0 }}
-        animate={
-          isLoading && !reduceMotion
-            ? { y: -24, opacity: 0 }
-            : { y: 0, opacity: 1 }
-        }
-        transition={{ duration: reduceMotion ? 0 : 0.45, ease: [0.22, 1, 0.36, 1] }}
-        className={`relative z-50 flex h-[72px] w-full flex-none items-center justify-between border-b px-6 py-4 transition-colors duration-300 sm:px-8 ${
+        initial={reduceMotion ? false : { opacity: 0 }}
+        animate={isLoading && !reduceMotion ? { opacity: 0 } : { opacity: 1 }}
+        transition={{ duration: reduceMotion ? 0 : 0.4, ease: [0.22, 1, 0.36, 1] }}
+        className={`relative z-50 flex h-[88px] w-full flex-none items-center justify-between border-b px-6 py-4 transition-colors duration-300 sm:px-8 ${
           isLight
             ? "border-[#E4E4E7] bg-white"
             : "border-[#444444] bg-[#222222]"
         }`}
       >
-        <div className="relative h-10 w-[112px] flex-none cursor-pointer select-none transition-opacity hover:opacity-90">
+        <div className="relative h-16 w-[140px] flex-none cursor-pointer select-none transition-opacity hover:opacity-90">
           <Image
             src={getDawhLogo(theme, "horizontal")}
             alt="DAWH Logo"
             fill
             priority
-            sizes="112px"
+            sizes="140px"
             className="object-contain object-left"
           />
         </div>
@@ -179,7 +208,7 @@ export default function Workspace() {
           <button
             type="button"
             onClick={() => setIsAccountOpen((open) => !open)}
-            className={`flex h-[50px] w-[232px] flex-none items-center justify-between gap-5 rounded-full px-2 py-1.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 ${
+            className={`flex h-12 w-[232px] flex-none items-center justify-between gap-5 rounded-full px-2 py-1.5 text-left transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 ${
               isLight
                 ? "hover:bg-[#F1F5F9] focus-visible:ring-black/20"
                 : "hover:bg-white/10 focus-visible:ring-white/40"
@@ -189,7 +218,7 @@ export default function Workspace() {
           >
             <div className="flex min-w-0 items-center gap-3">
               <div
-                className={`relative flex h-[38px] w-[38px] flex-none items-center justify-center overflow-hidden rounded-full border ${
+                className={`relative flex h-10 w-10 flex-none items-center justify-center overflow-hidden rounded-full border ${
                   isLight
                     ? "border-slate-300 bg-slate-100 text-[#222222]"
                     : "border-[#444444] bg-[var(--cards)] text-[#E4E4E7]"
@@ -204,7 +233,7 @@ export default function Workspace() {
                   />
                 ) : (
                   <span
-                    className={`font-geist text-sm font-bold leading-[18px] ${isLight ? "text-[#222222]" : "text-[#F4F4F5]"}`}
+                    className={`font-geist text-sm font-medium leading-5 ${isLight ? "text-[#222222]" : "text-[#F4F4F5]"}`}
                     suppressHydrationWarning
                   >
                     {profileInitial}
@@ -213,13 +242,13 @@ export default function Workspace() {
               </div>
               <div className="flex min-w-[70px] flex-col items-start overflow-hidden text-left leading-tight">
                 <p
-                  className="w-full max-w-[140px] truncate font-outfit text-[14.5px] font-semibold leading-[18px] text-[var(--text-primary)]"
+                  className="w-full max-w-[140px] truncate font-outfit text-sm font-medium leading-5 text-[var(--text-primary)]"
                   suppressHydrationWarning
                 >
                   {profileName}
                 </p>
                 <p
-                  className={`mt-px w-full max-w-[140px] truncate font-geist text-xs font-medium leading-[15px] ${isLight ? "text-[#383838]" : "text-[#E4E4E7]"}`}
+                  className={`mt-px w-full max-w-[140px] truncate font-geist text-xs font-medium leading-4 ${isLight ? "text-[#383838]" : "text-[#E4E4E7]"}`}
                 >
                   {profileRole}
                 </p>
@@ -231,7 +260,7 @@ export default function Workspace() {
             />
           </button>
           <div
-            className={`absolute right-0 top-[calc(100%+14px)] z-[60] w-[280px] rounded-2xl border p-2 shadow-2xl transition-all duration-200 ${
+            className={`absolute right-0 top-[calc(100%+16px)] z-[60] w-[280px] rounded-2xl border p-2 shadow-2xl transition-[transform,opacity] duration-200 ${
               isLight
                 ? "border-[#E4E4E7] bg-white text-[#222222] shadow-xl"
                 : "border-[#444444] bg-[var(--cards)] text-white shadow-2xl"
@@ -250,24 +279,24 @@ export default function Workspace() {
           </div>
         </div>
       </motion.header>
-      <section className="relative z-10 mx-auto flex w-full max-w-[1344px] flex-1 flex-col items-start justify-center gap-5 self-stretch px-4 py-6 sm:gap-6 sm:px-8 sm:py-8 lg:min-h-0 lg:justify-start lg:gap-[clamp(0.75rem,2.5vh,1.25rem)] lg:py-[clamp(0.75rem,3vh,1.5rem)]">
+      <section className="relative z-10 mx-auto flex w-full max-w-[1344px] flex-1 flex-col items-start justify-center gap-5 self-stretch px-4 py-6 sm:gap-6 sm:px-8 sm:py-8 lg:min-h-0 lg:justify-start">
         <motion.div
           initial={reduceMotion ? false : { opacity: 0 }}
           animate={isLoading && !reduceMotion ? { opacity: 0 } : { opacity: 1 }}
           transition={{ duration: reduceMotion ? 0 : 0.5, ease: "easeOut" }}
-          className="flex max-w-[507px] flex-col items-start gap-1.5"
+          className="flex max-w-lg flex-col items-start gap-1.5"
         >
           <h1
-            className="font-outfit text-[30px] font-bold leading-[38px] tracking-tight text-[var(--text-primary)] sm:text-[32px]"
+            className="font-outfit text-3xl font-medium leading-10 tracking-tight text-[var(--text-primary)] sm:text-[32px]"
           >
             {isThai ? "เลือกพื้นที่ทำงาน" : "Select Workspace"}
           </h1>
           <p
-            className={`font-geist text-[15px] font-normal leading-[22px] sm:text-base ${isLight ? "text-[#383838]" : "text-[var(--text-muted)]"}`}
+            className={`font-geist text-base font-normal leading-6 ${isLight ? "text-[#383838]" : "text-[var(--text-muted)]"}`}
           >
             {isThai
-              ? "เลือกโมดูลเฉพาะทางเพื่อเริ่มต้นการทำงานสำหรับ Horizon Logistics"
-              : "Choose a dedicated module to begin operations for Horizon Logistics."}
+              ? "เลือกโมดูลที่จะใช้งาน"
+              : "Choose a module to work in"}
           </p>
         </motion.div>
 
@@ -279,14 +308,16 @@ export default function Workspace() {
           </div>
         )}
 
-        <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:min-h-0 lg:flex-1 lg:grid-rows-2">
-          {workspaceModules.map((module, index) => (
+        <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
+          {workspaceModules
+            .filter((module) => !HIDDEN_MODULE_KEYS.includes(module.moduleKey) && !(module.moduleKey === "sales" && me?.role === "EMPLOYEE"))
+            .map((module, index) => (
             <motion.div
               key={module.title}
-              initial={reduceMotion ? false : { y: 28, opacity: 0 }}
+              initial={reduceMotion ? false : { y: 12, opacity: 0 }}
               animate={
                 isLoading && !reduceMotion
-                  ? { y: 28, opacity: 0 }
+                  ? { y: 12, opacity: 0 }
                   : { y: 0, opacity: 1 }
               }
               transition={{
@@ -294,11 +325,12 @@ export default function Workspace() {
                 delay: reduceMotion ? 0 : index * 0.08,
                 ease: [0.22, 1, 0.36, 1],
               }}
-              className="min-w-0 sm:h-full lg:min-h-0"
+              className="min-w-0 sm:h-full"
             >
               <WorkspaceCard
                 module={module}
                 moduleStatus={moduleStatuses[module.moduleKey]}
+                figure={figures[module.moduleKey]}
                 isLight={isLight}
                 isThai={isThai}
               />
@@ -312,9 +344,7 @@ export default function Workspace() {
         <p
           className={`font-geist text-xs font-normal leading-4 ${isLight ? "text-[#383838]" : "text-zinc-400"}`}
         >
-          {isThai
-            ? "ระบบบริหารจัดการ dawh Platform © 2026. Horizon Logistics Operations Hub."
-            : "dawh Enterprise Platform © 2026. Horizon Logistics Operations Hub."}
+          DAWH © 2026
         </p>
       </footer>
     </main>
@@ -380,11 +410,13 @@ function WorkspaceAuthBackground({ theme }: { theme: "light" | "dark" }) {
 function WorkspaceCard({
   module,
   moduleStatus,
+  figure,
   isLight,
   isThai,
 }: {
   module: (typeof workspaceModules)[number];
   moduleStatus?: boolean;
+  figure?: number;
   isLight: boolean;
   isThai: boolean;
 }) {
@@ -405,85 +437,94 @@ function WorkspaceCard({
   const status = isEnabled
     ? isThai ? "เปิดใช้งาน" : "Active"
     : isThai ? "ปิดปรับปรุง" : "Maintenance";
+  const extra = cardExtras[module.moduleKey];
   const actionLabel = !isEnabled
     ? isThai ? "ปิดปรับปรุง" : "Maintenance"
-    : isThai ? "เข้าสู่พื้นที่ทำงาน" : "Enter Workspace";
+    : extra
+      ? isThai ? extra.actionTh : extra.action
+      : isThai ? "เข้าสู่พื้นที่ทำงาน" : "Enter Workspace";
+  const showFigure = isEnabled && extra !== undefined && figure !== undefined;
   const cardChrome = isDisabled
     ? isLight
       ? "bg-[#F1F5F9] border-zinc-300 text-zinc-400 cursor-not-allowed shadow-none"
       : "bg-[var(--input-bg)] border-[#383838] text-zinc-500 cursor-not-allowed shadow-none"
     : isLight
-      ? "bg-white border-zinc-200 hover:border-black shadow-[0px_4px_16px_rgba(0,0,0,0.06)] hover:shadow-[0px_8px_24px_rgba(0,0,0,0.12)] cursor-pointer"
-      : "bg-[var(--cards)] border-[#444444] hover:border-white shadow-[0px_4px_16px_rgba(0,0,0,0.3)] hover:shadow-[0px_8px_24px_rgba(0,0,0,0.5)] cursor-pointer";
+      ? "bg-white border-zinc-200 hover:border-zinc-400 shadow-[0_1px_2px_rgba(0,0,0,0.06)] cursor-pointer"
+      : "bg-[var(--cards)] border-[#444444] hover:border-[#666666] hover:bg-[#404040] cursor-pointer";
 
   const iconChrome = isDisabled
     ? isLight
       ? "bg-zinc-200 border-zinc-300 text-[#71717A]"
       : "bg-[var(--input-bg)] border-zinc-700 text-zinc-600"
     : isLight
-      ? "bg-zinc-100 border-zinc-200 text-[#222222] group-hover:bg-black group-hover:text-white group-hover:border-black"
-      : "bg-[#222222] border-[#444444] text-white group-hover:bg-white group-hover:text-black group-hover:border-white";
+      ? "bg-zinc-100 border-zinc-200 text-[#222222]"
+      : "bg-[#222222] border-[#444444] text-white";
 
-  const buttonChrome = isDisabled
+  const divider = isLight ? "border-zinc-200" : "border-[#444444]";
+  const arrowChrome = isDisabled
     ? isLight
-      ? "cursor-not-allowed bg-zinc-200 hover:bg-zinc-200 text-[#71717A] border-zinc-300 shadow-none"
-      : "cursor-not-allowed bg-[var(--input-bg)] hover:bg-[var(--input-bg)] text-zinc-600 border-zinc-700 shadow-none"
-    : !isEnabled
-      ? isLight
-        ? "bg-zinc-100 group-hover:bg-black group-hover:border-black group-hover:text-white border-amber-500 text-[#222222] shadow-xs"
-        : "bg-[var(--cards)] group-hover:bg-white group-hover:border-white group-hover:text-black border-amber-400 text-[var(--text-muted)] shadow-xs"
-      : isLight
-        ? "bg-zinc-100 group-hover:bg-black group-hover:border-black group-hover:text-white border-zinc-300 text-[#222222] shadow-sm"
-        : "bg-[var(--cards)] group-hover:bg-white group-hover:border-white group-hover:text-black border-[#444444] text-[var(--text-muted)]";
+      ? "border-zinc-300 text-[#71717A]"
+      : "border-zinc-700 text-zinc-600"
+    : isLight
+      ? "border-zinc-300 text-[#222222] group-hover:border-black group-hover:bg-black group-hover:text-white"
+      : "border-[#444444] text-white group-hover:border-white group-hover:bg-white group-hover:text-black";
+  const bodyText = isDisabled
+    ? "text-[#71717A]"
+    : isLight
+      ? "text-[#383838]"
+      : "text-zinc-400";
 
   const content = (
     <>
       <div className="flex w-full items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-1 items-center gap-3.5">
-          <div
-            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition-colors sm:h-12 sm:w-12 ${iconChrome}`}
-          >
-            <Icon size={22} strokeWidth={2} />
-          </div>
-          <h2
-            className={`min-w-0 truncate font-outfit text-lg font-bold leading-7 tracking-tight sm:text-xl ${
-              isDisabled
-                ? "text-[#71717A]"
-                : isLight
-                  ? "text-[#222222]"
-                  : "text-[var(--text-primary)]"
-            }`}
-          >
-            {title}
-          </h2>
+        <div
+          className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border ${iconChrome}`}
+        >
+          <Icon size={28} strokeWidth={1.5} />
         </div>
         <StatusPill dotClass={statusDot} label={status} isLight={isLight} />
       </div>
-      <div className="flex min-h-0 flex-1 items-center py-3 sm:py-4 lg:py-2">
-        <p
-          className={`line-clamp-3 font-geist text-sm leading-[160%] lg:line-clamp-1 ${
+      <div className="mt-auto flex flex-col gap-2 pt-10">
+        <h2
+          className={`font-outfit text-2xl font-medium leading-8 tracking-tight sm:text-[28px] sm:leading-9 ${
             isDisabled
               ? "text-[#71717A]"
               : isLight
-                ? "text-[#383838]"
-                : "text-zinc-400"
+                ? "text-[#222222]"
+                : "text-[var(--text-primary)]"
           }`}
         >
+          {title}
+        </h2>
+        <p className={`line-clamp-3 max-w-[44ch] font-geist text-[15px] leading-relaxed ${bodyText}`}>
           {description}
         </p>
       </div>
-      <div className="flex w-full items-center justify-end">
-        <ActionButton
-          ButtonIcon={ButtonIcon}
-          disabled={isDisabled}
-          label={actionLabel}
-          className={buttonChrome}
-        />
+      <div className={`mt-6 flex w-full items-center justify-between gap-4 border-t border-dashed pt-4 ${divider}`}>
+        {showFigure ? (
+          <div className="flex min-w-0 items-baseline gap-2">
+            <span
+              className={`font-outfit text-3xl font-medium leading-none tabular-nums ${isLight ? "text-[#222222]" : "text-white"}`}
+            >
+              {figure.toLocaleString(isThai ? "th-TH" : "en-US")}
+            </span>
+            <span className={`truncate font-geist text-sm ${bodyText}`}>{isThai ? extra.figureTh : extra.figure}</span>
+          </div>
+        ) : (
+          <span className={`font-geist text-sm font-medium ${isDisabled ? "text-[#71717A]" : isLight ? "text-[#222222]" : "text-white"}`}>
+            {actionLabel}
+          </span>
+        )}
+        <span
+          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border transition-colors ${arrowChrome}`}
+        >
+          <ButtonIcon size={18} className="transition-transform duration-200 group-hover:translate-x-0.5" />
+        </span>
       </div>
     </>
   );
 
-  const cardClass = `group relative flex min-h-[240px] w-full flex-col rounded-2xl border p-5 transition-all duration-200 select-none sm:p-6 lg:h-full lg:min-h-0 lg:p-[clamp(0.75rem,1.3vw,1.5rem)] ${cardChrome}`;
+  const cardClass = `group relative flex h-full min-h-[300px] w-full flex-col rounded-2xl border p-6 transition-colors duration-200 select-none sm:p-7 lg:min-h-[340px] ${cardChrome}`;
 
   if (isDisabled) {
     return <div className={cardClass}>{content}</div>;
@@ -526,38 +567,12 @@ function StatusPill({
 }) {
   return (
     <div
-      className={`flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 font-geist text-[11px] font-semibold ${
-        isLight
-          ? "border-zinc-200 bg-zinc-50 text-[#383838]"
-          : "border-[#444444] bg-[#222222] text-zinc-300"
+      className={`flex shrink-0 items-center gap-2 font-geist text-xs font-medium ${
+        isLight ? "text-[#383838]" : "text-zinc-300"
       }`}
     >
       <span className={`h-2 w-2 shrink-0 rounded-full ${dotClass}`} />
       <span>{label}</span>
     </div>
-  );
-}
-
-function ActionButton({
-  ButtonIcon,
-  disabled,
-  label,
-  className,
-}: {
-  ButtonIcon: typeof ArrowRight;
-  disabled: boolean;
-  label: string;
-  className: string;
-}) {
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      tabIndex={disabled ? -1 : 0}
-      className={`flex items-center gap-2 rounded-lg border px-4 py-2 font-geist text-xs font-semibold transition-all ${className}`}
-    >
-      <span>{label}</span>
-      <ButtonIcon size={14} />
-    </button>
   );
 }

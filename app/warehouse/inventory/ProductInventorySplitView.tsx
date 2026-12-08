@@ -415,7 +415,7 @@ export default function ProductInventorySplitView({
         className={`w-full flex-1 min-h-full ${
           isLight ? "bg-[#F8FAFC] text-[#222222]" : "bg-[#2C2C2C] text-[#F4F4F5]"
         }`}
-        style={{ fontFamily: "var(--font-geist-sans), sans-serif" }}
+        style={{ fontFamily: "var(--font-prompt), sans-serif" }}
       >
       <main className="mx-auto w-full max-w-[1600px] min-w-0 space-y-6 p-6 pb-10 lg:p-8">
         {error && <Notice tone="error">{error}</Notice>}

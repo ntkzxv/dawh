@@ -1,27 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import {
-  Sun,
-  Moon,
-  ShieldCheck,
-  Bell,
-  Volume2,
-  Volume1,
-  VolumeX,
-  User,
-  ArrowRight,
-  Sliders,
-  Check,
-  CheckCircle2,
-  Laptop,
-  Smartphone,
-  LogOut,
-  Loader2,
-  Globe,
-  Wifi,
-  RefreshCw,
-} from "lucide-react";
+import { Sun, Moon, Bell, Volume2, VolumeX, Sliders, Check, CheckCircle2, Laptop, Smartphone, LogOut, Loader2, Globe, Wifi, RefreshCw } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { useTheme } from "@/context/ThemeContext";
@@ -32,7 +12,6 @@ import { readPendingRegistrationProfile } from "@/lib/auth/pending-profile";
 import type { EmployeeProfile } from "@/types/user";
 import { HeaderNavbar } from "@/components/navbar";
 import { useAppLanguage, setAppLanguage } from "@/utils/language";
-import { useOptionalWarehouseAccount } from "@/context/WarehouseAccountContext";
 import { warehouseApi } from "@/lib/api/warehouse";
 
 export type SettingsTabType = "appearance" | "sessions" | "notifications";
@@ -192,6 +171,8 @@ export default function SettingsView({
   };
   const [sessions, setSessions] = useState<BaSession[]>([]);
   const [sessionsLoading, setSessionsLoading] = useState(false);
+  // Snapshot of "now" for relative session times; refreshed whenever sessions are (re)loaded.
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [currentToken, setCurrentToken] = useState<string | null>(null);
 
   // Fetch real sessions whenever the sessions tab is active
@@ -211,6 +192,7 @@ export default function SettingsView({
         const result = await authClient.listSessions();
         if (!cancelled && result?.data) {
           setSessions(result.data as BaSession[]);
+          setNowMs(Date.now());
         }
       } catch (err) {
         console.warn("Could not load sessions:", err);
@@ -227,67 +209,74 @@ export default function SettingsView({
 
   // Load user profile
   useEffect(() => {
-    let cachedProfile: Partial<EmployeeProfile> | null = null;
-    try {
-      const cached = localStorage.getItem("dawh_user_profile");
-      if (cached) {
-        cachedProfile = JSON.parse(cached);
-        if (cachedProfile) setProfile(cachedProfile);
-      }
-    } catch {
-      // Non-blocking
-    }
-
-    async function loadUserProfile() {
-      if (!cachedProfile) setIsLoading(true);
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      let cachedProfile: Partial<EmployeeProfile> | null = null;
       try {
-        const [session, warehouseMe] = await Promise.all([
-          getCurrentSession().catch(() => null),
-          warehouseApi.me().catch(() => null),
-        ]);
-
-        const targetId = session?.user?.id || (warehouseMe ? String(warehouseMe.authUserId) : "");
-        const targetEmail = session?.user?.email || warehouseMe?.email || "";
-
-        if (warehouseMe) {
-          const loadedProfile: Partial<EmployeeProfile> = {
-            id: String(warehouseMe.authUserId),
-            email: warehouseMe.email,
-            full_name: warehouseMe.name,
-            first_name: warehouseMe.name.split(" ")[0] || "",
-            last_name: warehouseMe.name.split(" ").slice(1).join(" ") || "",
-            role: warehouseMe.role,
-            avatar_url: warehouseMe.image || undefined,
-          };
-          setProfile(loadedProfile);
-          try {
-            localStorage.setItem("dawh_user_profile", JSON.stringify(loadedProfile));
-          } catch {
-            // Non-blocking
-          }
-          return;
+        const cached = localStorage.getItem("dawh_user_profile");
+        if (cached) {
+          cachedProfile = JSON.parse(cached);
+          if (cachedProfile) setProfile(cachedProfile);
         }
-
-        if (targetId) {
-          const pending = readPendingRegistrationProfile();
-          const pendingProfile: Partial<EmployeeProfile> = {
-            id: targetId,
-            email: targetEmail || "",
-            username: pending?.username || "",
-            first_name: pending?.firstName || session?.user?.name?.split(" ")[0] || "",
-            last_name: pending?.lastName || session?.user?.name?.split(" ").slice(1).join(" ") || "",
-            full_name: session?.user?.name || undefined,
-          };
-          setProfile(pendingProfile);
-        }
-      } catch (err) {
-        console.error("Error loading user profile in settings:", err);
-      } finally {
-        setIsLoading(false);
+      } catch {
+        // Non-blocking
       }
-    }
 
-    loadUserProfile();
+      async function loadUserProfile() {
+        if (!cachedProfile) setIsLoading(true);
+        try {
+          const [session, warehouseMe] = await Promise.all([
+            getCurrentSession().catch(() => null),
+            warehouseApi.me().catch(() => null),
+          ]);
+
+          const targetId = session?.user?.id || (warehouseMe ? String(warehouseMe.authUserId) : "");
+          const targetEmail = session?.user?.email || warehouseMe?.email || "";
+
+          if (warehouseMe) {
+            const loadedProfile: Partial<EmployeeProfile> = {
+              id: String(warehouseMe.authUserId),
+              email: warehouseMe.email,
+              full_name: warehouseMe.name,
+              first_name: warehouseMe.name.split(" ")[0] || "",
+              last_name: warehouseMe.name.split(" ").slice(1).join(" ") || "",
+              role: warehouseMe.role,
+              avatar_url: warehouseMe.image || undefined,
+            };
+            setProfile(loadedProfile);
+            try {
+              localStorage.setItem("dawh_user_profile", JSON.stringify(loadedProfile));
+            } catch {
+              // Non-blocking
+            }
+            return;
+          }
+
+          if (targetId) {
+            const pending = readPendingRegistrationProfile();
+            const pendingProfile: Partial<EmployeeProfile> = {
+              id: targetId,
+              email: targetEmail || "",
+              username: pending?.username || "",
+              first_name: pending?.firstName || session?.user?.name?.split(" ")[0] || "",
+              last_name: pending?.lastName || session?.user?.name?.split(" ").slice(1).join(" ") || "",
+              full_name: session?.user?.name || undefined,
+            };
+            setProfile(pendingProfile);
+          }
+        } catch (err) {
+          console.error("Error loading user profile in settings:", err);
+        } finally {
+          setIsLoading(false);
+        }
+      }
+
+      loadUserProfile();
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const fullName =
@@ -455,8 +444,7 @@ export default function SettingsView({
 
   function formatSessionTime(date: Date | string): string {
     const d = typeof date === "string" ? new Date(date) : date;
-    const now = Date.now();
-    const diff = now - d.getTime();
+    const diff = nowMs - d.getTime();
     const minutes = Math.floor(diff / 60000);
     if (minutes < 1) return isThai ? "เพิ่งใช้งาน" : "Just now";
     if (minutes < 60) return isThai ? `${minutes} นาทีที่แล้ว` : `${minutes}m ago`;
@@ -474,7 +462,7 @@ export default function SettingsView({
           ? "bg-[#FFFFFF] text-[#222222]"
           : "bg-[#2C2C2C] text-[#FFFFFF] selection:bg-white/20"
       }`}
-      style={{ fontFamily: "var(--font-geist-sans), sans-serif" }}
+      style={{ fontFamily: "var(--font-prompt), sans-serif" }}
     >
       {/* 1. APP HEADER */}
       <div className="shrink-0 w-full z-40">
@@ -914,7 +902,7 @@ export default function SettingsView({
                       setSessionsLoading(true);
                       try {
                         const result = await authClient.listSessions();
-                        if (result?.data) setSessions(result.data as BaSession[]);
+                        if (result?.data) { setSessions(result.data as BaSession[]); setNowMs(Date.now()); }
                       } catch {}
                       finally { setSessionsLoading(false); }
                     }}

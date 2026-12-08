@@ -7,42 +7,7 @@ import { getDawhLogo } from "@/config/brand";
 import { useTheme } from "@/context/ThemeContext";
 import { useAppLanguage, setAppLanguage } from "@/utils/language";
 import { LANDING_TRANSLATIONS } from "./translations";
-import {
-  ArrowRight,
-  TrendingUp,
-  BarChart3,
-  Users,
-  CheckCircle2,
-  Calendar,
-  Zap,
-  ChevronDown,
-  Plus,
-  Minus,
-  Share2,
-  Layers,
-  ShieldCheck,
-  Globe,
-  MessageSquare,
-  Heart,
-  Eye,
-  Flame,
-  Clock,
-  ArrowUpRight,
-  Menu,
-  X,
-  Send,
-  Check,
-  Activity,
-  Award,
-  Moon,
-  Sun,
-  Database,
-  Box,
-  FileText,
-  Building2,
-  Lock,
-  CreditCard,
-} from "lucide-react";
+import { ArrowRight, TrendingUp, Zap, Plus, Minus, ShieldCheck, Globe, Clock, Menu, X, Check, Activity, Moon, Sun, Database, Box, FileText, Building2, Lock, CreditCard } from "lucide-react";
 
 // --- Custom Social SVG Icons for Brand Authenticity ---
 function InstagramIcon({ className = "w-4 h-4" }: { className?: string }) {

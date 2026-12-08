@@ -79,7 +79,13 @@ export default function DatePicker({
   const [popupStyle, setPopupStyle] = useState<React.CSSProperties>({});
 
   useEffect(() => {
-    setMounted(true);
+    let active = true;
+    queueMicrotask(() => {
+      if (active) setMounted(true);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Format date display for input button

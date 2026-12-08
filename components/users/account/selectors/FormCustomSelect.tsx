@@ -23,7 +23,13 @@ export function FormCustomSelect({
   const [menuStyle, setMenuStyle] = useState<React.CSSProperties>({});
 
   useEffect(() => {
-    setMounted(true);
+    let active = true;
+    queueMicrotask(() => {
+      if (active) setMounted(true);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const selectedIndex = options.findIndex((o) => o.value === value);

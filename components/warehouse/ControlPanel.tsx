@@ -267,19 +267,47 @@ export default function ControlPanel() {
   );
 
   useEffect(() => {
-    setMemberPage(1);
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      setMemberPage(1);
+    });
+    return () => {
+      active = false;
+    };
   }, [normalizedMemberSearch, memberRoleFilter, memberStatusFilter]);
 
   useEffect(() => {
-    setMemberPage((current) => Math.min(current, Math.max(1, memberTotalPages)));
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      setMemberPage((current) => Math.min(current, Math.max(1, memberTotalPages)));
+    });
+    return () => {
+      active = false;
+    };
   }, [memberTotalPages]);
 
   useEffect(() => {
-    setAuditPage(1);
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      setAuditPage(1);
+    });
+    return () => {
+      active = false;
+    };
   }, [auditCategory]);
 
   useEffect(() => {
-    setAuditPage((current) => Math.min(current, Math.max(1, auditTotalPages)));
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      setAuditPage((current) => Math.min(current, Math.max(1, auditTotalPages)));
+    });
+    return () => {
+      active = false;
+    };
   }, [auditTotalPages]);
 
   if (account?.loading)
@@ -1035,8 +1063,11 @@ function MemberEditDialog({
   useEffect(() => {
     if (full) return;
     let active = true;
-    setDetailBusy(true);
-    setDetailError(null);
+    queueMicrotask(() => {
+      if (!active) return;
+      setDetailBusy(true);
+      setDetailError(null);
+    });
     warehouseApi.member(member.id)
       .then((loaded) => {
         if (!active) return;

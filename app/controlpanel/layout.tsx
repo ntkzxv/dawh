@@ -176,7 +176,7 @@ export default function ControlPanelLayout({
               </button>
               <h1
                 className={`truncate text-[18px] font-bold tracking-tight sm:text-[19px] ${isLight ? "text-[#222222]" : "text-white"}`}
-                style={{ fontFamily: "var(--font-geist-sans), sans-serif" }}
+                style={{ fontFamily: "var(--font-prompt), sans-serif" }}
               >
                 {pageTitle}
               </h1>

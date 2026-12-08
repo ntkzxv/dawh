@@ -1,18 +1,7 @@
 "use client";
 
-import React, { useState, useRef, useEffect, useCallback } from "react";
-import {
-  X,
-  Upload,
-  Check,
-  ZoomIn,
-  ZoomOut,
-  RotateCw,
-  Image as ImageIcon,
-  Loader2,
-  AlertCircle,
-  Crop,
-} from "lucide-react";
+import React, { useState, useRef, useEffect } from "react";
+import { X, Upload, Check, ZoomIn, ZoomOut, Image as ImageIcon, Loader2, AlertCircle, Crop } from "lucide-react";
 import { processAvatarImage, uploadAvatarAndSyncDb, loadImageFromFile } from "@/utils/avatarUtils";
 
 export interface AvatarCropModalProps {
@@ -52,16 +41,23 @@ export function AvatarCropModal({
 
   // Reset state on open/close
   useEffect(() => {
-    if (!isOpen) {
-      setSelectedFile(null);
-      setImageObj(null);
-      setImageSrc("");
-      setZoom(1);
-      setPan({ x: 0, y: 0 });
-      setErrorMsg(null);
-      setIsProcessing(false);
-      setPreviewSizeKB(null);
-    }
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      if (!isOpen) {
+        setSelectedFile(null);
+        setImageObj(null);
+        setImageSrc("");
+        setZoom(1);
+        setPan({ x: 0, y: 0 });
+        setErrorMsg(null);
+        setIsProcessing(false);
+        setPreviewSizeKB(null);
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [isOpen]);
 
   // Lock body scroll when modal open

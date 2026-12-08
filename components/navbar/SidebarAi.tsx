@@ -1,21 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import {
-  Sparkles,
-  Brain,
-  TrendingUp,
-  Activity,
-  Layers,
-  ShieldAlert,
-  Boxes,
-  CreditCard,
-  BellRing,
-  ChevronDown,
-  GripVertical,
-  Sliders,
-  Cpu,
-} from "lucide-react";
+import { Sparkles, Brain, TrendingUp, Activity, ShieldAlert, Boxes, CreditCard, BellRing, ChevronDown, GripVertical, Sliders } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useTheme } from "@/context/ThemeContext";
 import { motion, AnimatePresence } from "framer-motion";
@@ -73,18 +59,32 @@ export default function NavbarsubAi({
   const activeRole = propUserRole !== undefined ? propUserRole : localRole;
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      const savedLang = localStorage.getItem("app_lang") as "th" | "en";
-      if (savedLang) setLocalLang(savedLang);
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      if (typeof window !== "undefined") {
+        const savedLang = localStorage.getItem("app_lang") as "th" | "en";
+        if (savedLang) setLocalLang(savedLang);
 
-      const savedRole = localStorage.getItem("current_user_role");
-      if (savedRole) setLocalRole(savedRole.toLowerCase());
-    }
+        const savedRole = localStorage.getItem("current_user_role");
+        if (savedRole) setLocalRole(savedRole.toLowerCase());
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Close flyout on outside click or route change
   useEffect(() => {
-    setActiveFlyout(null);
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      setActiveFlyout(null);
+    });
+    return () => {
+      active = false;
+    };
   }, [pathname, isMinimized]);
 
   useEffect(() => {
@@ -100,14 +100,6 @@ export default function NavbarsubAi({
     }
   }, [activeFlyout]);
 
-  // Auto-expand group containing active route
-  useEffect(() => {
-    menuItems.forEach((item) => {
-      if (item.children?.some((child) => child.path === pathname)) {
-        setExpandedGroups((prev) => ({ ...prev, [item.id]: true }));
-      }
-    });
-  }, [pathname]);
 
   const toggleGroup = (groupId: string) => {
     if (isMinimized) {
@@ -218,6 +210,15 @@ export default function NavbarsubAi({
       ],
     },
   ];
+
+  // Auto-expand group containing active route
+  useEffect(() => {
+    menuItems.forEach((item) => {
+      if (item.children?.some((child) => child.path === pathname)) {
+        setExpandedGroups((prev) => ({ ...prev, [item.id]: true }));
+      }
+    });
+  }, [pathname]);
 
   const handleItemClick = (path: string) => {
     setActiveFlyout(null);

@@ -59,7 +59,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     ) as Theme | null;
 
     const initialTheme: Theme = savedTheme === "light" ? "light" : "dark";
-    setThemeState(initialTheme);
+    let active = true;
+    queueMicrotask(() => {
+      if (active) setThemeState(initialTheme);
+    });
     applyTheme(initialTheme);
 
     // 2. Sync across tabs
@@ -72,7 +75,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     };
 
     window.addEventListener("storage", handleStorageChange);
-    return () => window.removeEventListener("storage", handleStorageChange);
+    return () => {
+      active = false;
+      window.removeEventListener("storage", handleStorageChange);
+    };
   }, [applyTheme]);
 
   const setTheme = (newTheme: Theme) => {

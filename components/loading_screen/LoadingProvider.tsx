@@ -138,6 +138,13 @@ export function LoadingProvider({
   const watchdogTimerRef = useRef<NodeJS.Timeout | null>(null);
   const exitTimerRef = useRef<NodeJS.Timeout | null>(null);
   const pendingNavigationRef = useRef<PendingNavigation | null>(null);
+  // Render-visible mirror of the ref (refs must not be read during render).
+  const [pendingNavigation, setPendingNavigationState] =
+    useState<PendingNavigation | null>(null);
+  const setPendingNavigation = useCallback((value: PendingNavigation | null) => {
+    pendingNavigationRef.current = value;
+    setPendingNavigationState(value);
+  }, []);
 
   const scheduleNavigationReadiness = useCallback(() => {
     const pendingNavigation = pendingNavigationRef.current;
@@ -206,7 +213,7 @@ export function LoadingProvider({
   const stopLoading = useCallback(() => {
     const pendingNavigation = pendingNavigationRef.current;
     clearAllTimers();
-    pendingNavigationRef.current = null;
+    setPendingNavigation(null);
     if (pendingNavigation)
       endNavigationApiTracking(pendingNavigation.trackingId);
     setIsNavigationReady(false);
@@ -217,13 +224,13 @@ export function LoadingProvider({
       setExitTransition("slide");
       exitTimerRef.current = null;
     }, 160);
-  }, [clearAllTimers]);
+  }, [clearAllTimers, setIsNavigationReady, setPendingNavigation]);
 
   const startLoading = useCallback(
     (options?: { exitTransition?: "slide" | "fade"; duration?: number }) => {
       const pendingNavigation = pendingNavigationRef.current;
       clearAllTimers();
-      pendingNavigationRef.current = null;
+      setPendingNavigation(null);
       if (pendingNavigation)
         endNavigationApiTracking(pendingNavigation.trackingId);
       setIsNavigationReady(false);
@@ -248,7 +255,7 @@ export function LoadingProvider({
         }, 160);
       }, 15_000);
     },
-    [clearAllTimers]
+    [clearAllTimers, setIsNavigationReady, setPendingNavigation]
   );
 
   const navigateWithLoading = useCallback(
@@ -266,7 +273,7 @@ export function LoadingProvider({
       if (targetPath === currentPath) {
         const pendingNavigation = pendingNavigationRef.current;
         clearAllTimers();
-        pendingNavigationRef.current = null;
+        setPendingNavigation(null);
         if (pendingNavigation)
           endNavigationApiTracking(pendingNavigation.trackingId);
         setIsNavigationReady(false);
@@ -279,7 +286,7 @@ export function LoadingProvider({
       if (!isAllowedLoadingRoute(url)) {
         const pendingNavigation = pendingNavigationRef.current;
         clearAllTimers();
-        pendingNavigationRef.current = null;
+        setPendingNavigation(null);
         if (pendingNavigation)
           endNavigationApiTracking(pendingNavigation.trackingId);
         setIsNavigationReady(false);
@@ -291,11 +298,11 @@ export function LoadingProvider({
 
       const previousNavigation = pendingNavigationRef.current;
       clearAllTimers();
-      pendingNavigationRef.current = null;
+      setPendingNavigation(null);
       if (previousNavigation)
         endNavigationApiTracking(previousNavigation.trackingId);
       const trackingId = beginNavigationApiTracking();
-      pendingNavigationRef.current = {
+      setPendingNavigation({
         trackingId,
         fromPath: currentPath,
         targetPath,
@@ -303,7 +310,7 @@ export function LoadingProvider({
         startedAt: Date.now(),
         routeReady: false,
         readyAt: null,
-      };
+      });
       setIsNavigationReady(false);
       setIsExiting(false);
       setIsNavLoading(true);
@@ -315,7 +322,7 @@ export function LoadingProvider({
         const pendingNavigation = pendingNavigationRef.current;
         if (pendingNavigation)
           endNavigationApiTracking(pendingNavigation.trackingId);
-        pendingNavigationRef.current = null;
+        setPendingNavigation(null);
         setIsNavigationReady(false);
         setIsExiting(true);
         exitTimerRef.current = setTimeout(() => {
@@ -326,7 +333,7 @@ export function LoadingProvider({
         }, 160);
       }, NAVIGATION_WATCHDOG_MS);
     },
-    [router, pathname, clearAllTimers]
+    [router, pathname, clearAllTimers, setIsNavigationReady, setPendingNavigation]
   );
 
   useEffect(
@@ -360,11 +367,11 @@ export function LoadingProvider({
     }
   }, [pathname, isNavLoading, clearAllTimers, scheduleNavigationReadiness]);
 
-  const isTrackingNavigation = pendingNavigationRef.current !== null;
+  const isTrackingNavigation = pendingNavigation !== null;
   const navigationFillDuration = isTrackingNavigation
     ? Math.max(
         NAVIGATION_FILL_TO_WAIT_MS,
-        (pendingNavigationRef.current?.expectedReadyMs ??
+        (pendingNavigation?.expectedReadyMs ??
           NAVIGATION_DEFAULT_ESTIMATE_MS) - NAVIGATION_FILL_START_DELAY_MS,
       ) / 1000
     : 0.65;
@@ -414,7 +421,7 @@ export function LoadingProvider({
                   setIsExiting(false);
                   setIsNavigationReady(false);
                   setExitTransition("slide");
-                  pendingNavigationRef.current = null;
+                  setPendingNavigation(null);
                   exitTimerRef.current = null;
                 }, NAVIGATION_EXIT_MS);
               }, NAVIGATION_POST_FILL_MS);

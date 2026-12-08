@@ -5,6 +5,8 @@ import { createPortal } from "react-dom";
 import { useTheme } from "@/context/ThemeContext";
 import { ChevronDown, Check, Search, X } from "lucide-react";
 
+const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
+
 export interface DropdownOption<T = string> {
   value: T;
   label: string;
@@ -76,7 +78,13 @@ export default function CustomDropdown<T = string>({
   }, [isOpen, onOpen, onSearchChange]);
 
   useEffect(() => {
-    setMounted(true);
+    let active = true;
+    queueMicrotask(() => {
+      if (active) setMounted(true);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Compute fixed position in viewport for Portal
@@ -195,7 +203,6 @@ export default function CustomDropdown<T = string>({
   };
 
   // Keep position updated on mount of open state
-  const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
   useIsomorphicLayoutEffect(() => {
     if (isOpen) {
       updatePosition();

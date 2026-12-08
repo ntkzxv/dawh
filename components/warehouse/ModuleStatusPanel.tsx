@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { useAccountMenu } from "@/hooks/useAccountMenu";
 import { apiGet, apiPatch } from "@/lib/api/client";
-import type { ManagedModuleKey, ModuleStatus, ModuleStatusHistoryItem } from "@/lib/contracts/module-status";
+import { HIDDEN_MODULE_KEYS, type ManagedModuleKey, type ModuleStatus, type ModuleStatusHistoryItem } from "@/lib/contracts/module-status";
 import { SkeletonBox } from "@/components/loading_screen/SkeletonLoading";
 
 type ModuleState = "active" | "maintenance";
@@ -97,7 +97,7 @@ export default function ModuleStatusPanel() {
   const [isSaving, setIsSaving] = useState(false);
 
   const selectedModule = selectedModuleKey
-    ? modules.find((module) => module.key === selectedModuleKey) ?? null
+    ? modules.find((item) => item.key === selectedModuleKey) ?? null
     : null;
   const openDialog = (moduleKey: ManagedModuleKey) => {
     setSelectedModuleKey(moduleKey);
@@ -129,23 +129,23 @@ export default function ModuleStatusPanel() {
           apiGet<ModuleStatusHistoryItem[]>("/api/modules/status/history", { signal: controller.signal })
             .catch(() => ({ data: [] as ModuleStatusHistoryItem[] })),
         ]);
-        setModules((current) => current.map((module) => {
-          const status = statuses.find((item) => item.moduleKey === module.key);
+        setModules((current) => current.map((item) => {
+          const status = statuses.find((entry) => entry.moduleKey === item.key);
           return status
             ? {
-                ...module,
+                ...item,
                 state: status.isEnabled ? "active" : "maintenance",
                 reason: status.maintenanceReason,
                 changedAt: status.updatedAt,
               }
-            : module;
+            : item;
         }));
         setChanges(historyResult.data.map((item) => {
-          const module = initialModules.find((entry) => entry.key === item.moduleKey)!;
+          const moduleInfo = initialModules.find((entry) => entry.key === item.moduleKey)!;
           return {
             id: item.id,
             moduleKey: item.moduleKey,
-            moduleTitle: isThai ? module.titleTh : module.title,
+            moduleTitle: isThai ? moduleInfo.titleTh : moduleInfo.title,
             previousState: item.previousEnabled ? "active" : "maintenance",
             nextState: item.isEnabled ? "active" : "maintenance",
             reason: item.reason || (item.isEnabled ? isThai ? "เปิดใช้งานโมดูล" : "Module reopened." : ""),
@@ -257,7 +257,7 @@ export default function ModuleStatusPanel() {
           </div>
 
           <div className="grid gap-3 @2xl:grid-cols-2">
-            {modules.map((module) => {
+            {modules.filter((module) => !HIDDEN_MODULE_KEYS.includes(module.key)).map((module) => {
               const title = isThai ? module.titleTh : module.title;
               const description = isThai ? module.descriptionTh : module.description;
               return (

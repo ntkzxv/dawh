@@ -64,8 +64,11 @@ export default function ModuleStatusHistoryPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    setIsLoading(true);
-    setError(null);
+    queueMicrotask(() => {
+      if (controller.signal.aborted) return;
+      setIsLoading(true);
+      setError(null);
+    });
 
     void apiGet<ModuleStatusHistoryItem[]>(`/api/modules/status/history/table?${query}`, {
       signal: controller.signal,

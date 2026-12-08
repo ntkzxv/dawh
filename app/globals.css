@@ -241,15 +241,15 @@ body.light,
   --color-soft-white: #F4F4F5;
   --color-muted-zinc: #E4E4E7;
 
-  --font-sans: var(--font-geist-sans), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-sans: var(--font-prompt), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: var(--font-geist-mono), monospace;
-  --font-outfit: var(--font-outfit), sans-serif;
+  --font-outfit: var(--font-prompt), sans-serif;
   --font-prompt: var(--font-prompt), sans-serif;
 }
 
 /* Modern Thai Font Utility */
 .font-thai {
-  font-family: var(--font-prompt), var(--font-geist-sans), sans-serif;
+  font-family: var(--font-prompt), sans-serif;
 }
 
 /* Base resets & touch optimization */

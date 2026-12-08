@@ -152,8 +152,15 @@ export default function Calendar({
     if (mode === "single" && value) {
       const d = parseIsoDate(value);
       if (d) {
-        setViewYear(d.getFullYear());
-        setViewMonth(d.getMonth());
+        let active = true;
+        queueMicrotask(() => {
+          if (!active) return;
+          setViewYear(d.getFullYear());
+          setViewMonth(d.getMonth());
+        });
+        return () => {
+          active = false;
+        };
       }
     }
   }, [value, mode]);

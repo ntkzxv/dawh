@@ -8,7 +8,7 @@ import { useLoading } from "@/components/loading_screen";
 import { useTheme } from "@/context/ThemeContext";
 import { getDawhLogo, DAWH_LONGNOSPACE_DATA_URI } from "@/config/brand";
 
-import { Wrench, Sparkles } from "lucide-react";
+import { Wrench } from "lucide-react";
 
 export interface PlaceholderBlockerViewProps {
   numeral?: string | null;
@@ -102,7 +102,7 @@ export default function PlaceholderBlockerView({
             ? "bg-[#F8FAFC] text-[#222222] selection:bg-slate-900 selection:text-white"
             : "bg-[#222222] text-white selection:bg-white/20 selection:text-white"
         }`}
-        style={{ fontFamily: "var(--font-geist-sans), 'Geist', sans-serif" }}
+        style={{ fontFamily: "var(--font-prompt), sans-serif" }}
       >
         {/* ======================================================== */}
         {/* 📌 [Two-Tone Split Background] - Exact Workspace Standard */}
@@ -281,7 +281,7 @@ export default function PlaceholderBlockerView({
               className={`w-full max-w-[424px] text-[14px] sm:text-[15px] font-normal leading-[150%] text-center ${
                 isLight ? "text-slate-600" : "text-[#E4E4E7]"
               }`}
-              style={{ fontFamily: "var(--font-geist-sans), 'Geist', sans-serif" }}
+              style={{ fontFamily: "var(--font-prompt), sans-serif" }}
             >
               {defaultSubtext}
             </motion.p>
@@ -307,7 +307,7 @@ export default function PlaceholderBlockerView({
               >
                 <span
                   className="text-[14px] font-bold leading-[18px] whitespace-nowrap"
-                  style={{ fontFamily: "var(--font-geist-sans), 'Geist', sans-serif" }}
+                  style={{ fontFamily: "var(--font-prompt), sans-serif" }}
                 >
                   {defaultPrimaryLabel}
                 </span>
@@ -341,7 +341,7 @@ export default function PlaceholderBlockerView({
             className={`text-[12px] font-normal leading-[16px] text-center select-none ${
               isLight ? "text-slate-500" : "text-[#E4E4E7]"
             }`}
-            style={{ fontFamily: "var(--font-geist-sans), 'Geist', sans-serif" }}
+            style={{ fontFamily: "var(--font-prompt), sans-serif" }}
           >
             &copy; 2026 DAWH Enterprise. All rights reserved.
           </span>

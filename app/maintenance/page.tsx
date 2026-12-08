@@ -32,6 +32,9 @@ export default function SystemMaintenancePage() {
 
 
   useEffect(() => {
+    let active = true;
+    queueMicrotask(() => {
+    if (!active) return;
     try {
       const saved = localStorage.getItem("dawh_maintenance_schedule");
       if (saved) {
@@ -50,6 +53,10 @@ export default function SystemMaintenancePage() {
     } catch {
       // non-blocking
     }
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Countdown interval + Auto-restore module status to Active when timer hits 0
@@ -162,7 +169,7 @@ export default function SystemMaintenancePage() {
             ? "bg-[#F8FAFC] text-[#222222] selection:bg-slate-900 selection:text-white"
             : "bg-[#222222] text-white selection:bg-white/20 selection:text-white"
         }`}
-        style={{ fontFamily: "var(--font-geist-sans), 'Geist', sans-serif" }}
+        style={{ fontFamily: "var(--font-prompt), sans-serif" }}
       >
         <div className="absolute inset-0 flex flex-col pointer-events-none z-0 select-none">
           <div
@@ -283,7 +290,7 @@ export default function SystemMaintenancePage() {
               {/* subtext */}
               <p
                 className="font-normal text-[14px] sm:text-[15px] leading-[150%] text-center text-[#E4E4E7] max-w-[484px]"
-                style={{ fontFamily: "var(--font-geist-sans)" }}
+                style={{ fontFamily: "var(--font-prompt)" }}
               >
                 {maintenanceReason
                   ? maintenanceReason
@@ -343,7 +350,7 @@ export default function SystemMaintenancePage() {
                   href="/workspace"
                   onClick={handleWorkspaceLink}
                   className="w-full h-[42px] flex flex-row justify-center items-center px-6 py-3 rounded-[8px] border border-[#444444] bg-[#383838] hover:bg-white hover:text-zinc-950 transition-all text-[#F4F4F5] font-bold text-[14px] leading-[18px] select-none text-center block"
-                  style={{ fontFamily: "var(--font-geist-sans)" }}
+                  style={{ fontFamily: "var(--font-prompt)" }}
                 >
                   {isThai ? "กลับสู่หน้าพื้นที่ทำงาน" : "Return to Workspace"}
                 </Link>
@@ -362,11 +369,11 @@ export default function SystemMaintenancePage() {
         >
           <span
             className="font-normal text-[12px] leading-[16px] text-[#E4E4E7] text-center"
-            style={{ fontFamily: "var(--font-geist-sans)" }}
+            style={{ fontFamily: "var(--font-prompt)" }}
           >
             {isThai
-              ? "dawh Enterprise Platform © 2026. Horizon Logistics Operations Hub."
-              : "dawh Platform © 2026. Horizon Logistics Operations Hub."}
+              ? "dawh Enterprise Platform © 2026."
+              : "dawh Platform © 2026."}
           </span>
         </motion.footer>
       </motion.div>

@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { ArrowRight, Settings, User, X } from "lucide-react";
+import { ArrowRight, User, X } from "lucide-react";
 import { useTheme } from "@/context/ThemeContext";
 import { useLoading } from "@/components/loading_screen";
 import { useAppLanguage } from "@/utils/language";
@@ -81,7 +81,7 @@ export function ProfileGuardModal({
             style={{
               fontFamily: isThai
                 ? "var(--font-prompt), sans-serif"
-                : "var(--font-geist-sans), sans-serif",
+                : "var(--font-prompt), sans-serif",
             }}
           >
             {isThai

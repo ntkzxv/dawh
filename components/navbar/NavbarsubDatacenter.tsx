@@ -1,22 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import {
-  LayoutDashboard,
-  Users,
-  UserCircle,
-  MapPin,
-  History,
-  Bell,
-  LineChart,
-  ShieldAlert,
-  BarChart3,
-  Activity,
-  Box,
-  Truck,
-  ClipboardCheck,
-  ChevronDown,
-} from "lucide-react";
+import { LayoutDashboard, Users, UserCircle, LineChart, Box, ChevronDown } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useTheme } from "@/context/ThemeContext";
 
@@ -70,23 +55,22 @@ export default function NavbarsubDatacenter({
   const activeRole = propUserRole !== undefined ? propUserRole : localRole;
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      const savedLang = localStorage.getItem("app_lang") as "th" | "en";
-      if (savedLang) setLocalLang(savedLang);
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      if (typeof window !== "undefined") {
+        const savedLang = localStorage.getItem("app_lang") as "th" | "en";
+        if (savedLang) setLocalLang(savedLang);
 
-      const savedRole = localStorage.getItem("current_user_role");
-      if (savedRole) setLocalRole(savedRole.toLowerCase());
-    }
-  }, []);
-
-  // Auto-expand group containing active route
-  useEffect(() => {
-    menuGroups.forEach((group) => {
-      if (group.children?.some((child) => child.path === pathname)) {
-        setExpandedGroups((prev) => ({ ...prev, [group.id]: true }));
+        const savedRole = localStorage.getItem("current_user_role");
+        if (savedRole) setLocalRole(savedRole.toLowerCase());
       }
     });
-  }, [pathname]);
+    return () => {
+      active = false;
+    };
+  }, []);
+
 
   const toggleGroup = (groupId: string) => {
     setExpandedGroups((prev) => ({
@@ -238,6 +222,15 @@ export default function NavbarsubDatacenter({
       ],
     },
   ];
+
+  // Auto-expand group containing active route
+  useEffect(() => {
+    menuGroups.forEach((group) => {
+      if (group.children?.some((child) => child.path === pathname)) {
+        setExpandedGroups((prev) => ({ ...prev, [group.id]: true }));
+      }
+    });
+  }, [pathname]);
 
   const handleItemClick = (path: string) => {
     if (onNavigate) {

@@ -16,7 +16,6 @@ import { warehouseApi, type AuditEvent } from "@/lib/api/warehouse";
 import { useAccountMenu } from "@/hooks/useAccountMenu";
 import { useTheme } from "@/context/ThemeContext";
 import { AUDIT_CATEGORIES, getAuditActionLabel, getAuditEntityTypeLabel } from "./auditLog";
-import { input } from "./Ui";
 import { SkeletonBox } from "@/components/loading_screen/SkeletonLoading";
 import { WAREHOUSE_TABLE_PAGE_SIZE } from "@/lib/warehouse/pagination-config";
 
@@ -57,15 +56,29 @@ export default function AuditCategoryPage({ categoryId }: { categoryId: string }
 
   // Sync search input state if query parameter changes externally
   useEffect(() => {
-    setSearchInput(query);
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      setSearchInput(query);
+    });
+    return () => {
+      active = false;
+    };
   }, [query]);
 
   useEffect(() => {
-    setDraftFrom(from);
-    setDraftTo(to);
-    setDraftAction(action);
-    setDraftEntityType(entityType);
-    setDraftSort(sort);
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      setDraftFrom(from);
+      setDraftTo(to);
+      setDraftAction(action);
+      setDraftEntityType(entityType);
+      setDraftSort(sort);
+    });
+    return () => {
+      active = false;
+    };
   }, [from, to, action, entityType, sort]);
   const loading = result?.key !== searchKey;
   const events = result?.key === searchKey ? result.items : [];

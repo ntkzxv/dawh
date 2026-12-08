@@ -2,24 +2,7 @@
 
 import React, { Suspense, useEffect, useState, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import {
-  Eye,
-  EyeOff,
-  Loader2,
-  ArrowRight,
-  Sun,
-  Moon,
-  ShieldCheck,
-  CheckCircle2,
-  User,
-  Mail,
-  Phone,
-  Check,
-  X,
-  FileText,
-  Globe,
-  AlertCircle,
-} from "lucide-react";
+import { Eye, EyeOff, Loader2, ArrowRight, Sun, Moon, ShieldCheck, User, Mail, Phone, Check, X, FileText, Globe, AlertCircle } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import { getDawhLogo } from "@/config/brand";
@@ -28,7 +11,7 @@ import { useNotification } from "@/context/NotificationContext";
 import { formatRelativeTime } from "@/types/user";
 import { useLoading, LoadingScreen } from "@/components/loading_screen";
 import { translations } from "@/translations";
-import { Users, ArrowLeft, History, Lock, KeyRound, Search, Trash2, Clock, Sparkles, Delete } from "lucide-react";
+import { Users, ArrowLeft, Search, Clock, Delete } from "lucide-react";
 import { useAppLanguage, setAppLanguage } from "@/utils/language";
 import { storePendingRegistrationProfile } from "@/lib/auth/pending-profile";
 import { DatePicker } from "@/components/common";
@@ -829,7 +812,7 @@ export function UserAuthView({
                 className={`text-[12.5px] font-normal leading-[16px] ${
                   isLight ? "text-[#383838]" : "text-[var(--text-muted)]"
                 }`}
-                style={{ fontFamily: "var(--font-geist-sans), sans-serif" }}
+                style={{ fontFamily: "var(--font-prompt), sans-serif" }}
               >
                 {t.signUpSubtitle}
               </p>
@@ -886,7 +869,7 @@ export function UserAuthView({
                             className={`text-[12.5px] font-medium leading-[16px] ${
                               isLight ? "text-[#222222]" : "text-[var(--text-muted)]"
                             }`}
-                            style={{ fontFamily: "var(--font-geist-sans), sans-serif" }}
+                            style={{ fontFamily: "var(--font-prompt), sans-serif" }}
                           >
                             {t.usernameOrEmailLabel}
                           </label>
@@ -911,7 +894,7 @@ export function UserAuthView({
                                   ? "text-[#222222] placeholder-[var(--text-muted)]"
                                   : "text-white placeholder-[var(--text-muted)]"
                               }`}
-                              style={{ fontFamily: "var(--font-geist-sans), sans-serif" }}
+                              style={{ fontFamily: "var(--font-prompt), sans-serif" }}
                             />
                           </div>
                         </div>
@@ -922,7 +905,7 @@ export function UserAuthView({
                             className={`text-[12.5px] font-medium leading-[16px] ${
                               isLight ? "text-[#222222]" : "text-[var(--text-muted)]"
                             }`}
-                            style={{ fontFamily: "var(--font-geist-sans), sans-serif" }}
+                            style={{ fontFamily: "var(--font-prompt), sans-serif" }}
                           >
                             {t.passwordLabel}
                           </label>
@@ -947,7 +930,7 @@ export function UserAuthView({
                                   ? "text-[#222222] placeholder-[var(--text-muted)]"
                                   : "text-white placeholder-[var(--text-muted)]"
                               }`}
-                              style={{ fontFamily: "var(--font-geist-sans), sans-serif" }}
+                              style={{ fontFamily: "var(--font-prompt), sans-serif" }}
                             />
                             <button
                               type="button"
@@ -971,7 +954,7 @@ export function UserAuthView({
                                 exit={{ opacity: 0, y: -4, height: 0 }}
                                 transition={{ duration: 0.18, ease: "easeOut" }}
                                 className="flex items-start gap-1.5 pt-0.5 overflow-hidden text-[12px] font-medium leading-[16px] text-[var(--status-danger-text)] dark:text-[var(--status-danger-text)]"
-                                style={{ fontFamily: "var(--font-geist-sans), sans-serif" }}
+                                style={{ fontFamily: "var(--font-prompt), sans-serif" }}
                               >
                                 <AlertCircle size={14} className="shrink-0 mt-[1px] text-[var(--status-danger-text)] dark:text-[var(--status-danger-text)]" />
                                 <span>{errorMessage}</span>
@@ -987,7 +970,7 @@ export function UserAuthView({
                                   ? "text-[#383838] hover:text-[#222222]"
                                   : "text-[var(--text-muted)] hover:text-white"
                               }`}
-                              style={{ fontFamily: "var(--font-geist-sans), sans-serif" }}
+                              style={{ fontFamily: "var(--font-prompt), sans-serif" }}
                             >
                               {t.forgotPassword}
                             </a>
@@ -1005,7 +988,7 @@ export function UserAuthView({
                                 ? "bg-[#222222] border-[#222222] text-white hover:bg-white hover:text-[#222222] hover:border-slate-300"
                                 : "bg-[var(--cards)] border-[#444444] text-white hover:bg-white hover:text-slate-950 hover:border-white"
                             }`}
-                            style={{ fontFamily: "var(--font-geist-sans), sans-serif" }}
+                            style={{ fontFamily: "var(--font-prompt), sans-serif" }}
                           >
                             {isLoading ? (
                               <Loader2 size={18} className="animate-spin" />
@@ -1138,7 +1121,7 @@ export function UserAuthView({
                             className={`text-[12px] leading-[17px] max-w-[260px] mb-4 ${
                               isLight ? "text-slate-500" : "text-[var(--text-muted)]"
                             }`}
-                            style={{ fontFamily: "var(--font-geist-sans), sans-serif" }}
+                            style={{ fontFamily: "var(--font-prompt), sans-serif" }}
                           >
                             {lang === "TH"
                               ? "เข้าสู่ระบบด้วยอีเมลและรหัสผ่านเพื่อบันทึกบัญชีลงในเครื่องนี้"
@@ -1549,7 +1532,7 @@ export function UserAuthView({
                               ? "text-[#222222]"
                               : "text-[var(--text-muted)]"
                           }`}
-                          style={{ fontFamily: "var(--font-geist-sans), sans-serif" }}
+                          style={{ fontFamily: "var(--font-prompt), sans-serif" }}
                         >
                           {t.fullNameLabel}
                         </label>
@@ -1582,7 +1565,7 @@ export function UserAuthView({
                                 ? "text-[#222222] placeholder-[var(--text-muted)]"
                                 : "text-white placeholder-[var(--text-muted)]"
                             }`}
-                            style={{ fontFamily: "var(--font-geist-sans), sans-serif" }}
+                            style={{ fontFamily: "var(--font-prompt), sans-serif" }}
                           />
                         </div>
                       </div>
@@ -1597,7 +1580,7 @@ export function UserAuthView({
                               ? "text-[#222222]"
                               : "text-[var(--text-muted)]"
                           }`}
-                          style={{ fontFamily: "var(--font-geist-sans), sans-serif" }}
+                          style={{ fontFamily: "var(--font-prompt), sans-serif" }}
                         >
                           {t.lastNameLabel}
                         </label>
@@ -1630,7 +1613,7 @@ export function UserAuthView({
                                 ? "text-[#222222] placeholder-[var(--text-muted)]"
                                 : "text-white placeholder-[var(--text-muted)]"
                             }`}
-                            style={{ fontFamily: "var(--font-geist-sans), sans-serif" }}
+                            style={{ fontFamily: "var(--font-prompt), sans-serif" }}
                           />
                         </div>
                       </div>
@@ -1646,7 +1629,7 @@ export function UserAuthView({
                               ? "text-[#222222]"
                               : "text-[var(--text-muted)]"
                           }`}
-                          style={{ fontFamily: "var(--font-geist-sans), sans-serif" }}
+                          style={{ fontFamily: "var(--font-prompt), sans-serif" }}
                         >
                           {t.usernameLabel}
                         </label>
@@ -1679,7 +1662,7 @@ export function UserAuthView({
                                 ? "text-[#222222] placeholder-[var(--text-muted)]"
                                 : "text-white placeholder-[var(--text-muted)]"
                             }`}
-                            style={{ fontFamily: "var(--font-geist-sans), sans-serif" }}
+                            style={{ fontFamily: "var(--font-prompt), sans-serif" }}
                           />
                         </div>
                       </div>
@@ -1696,7 +1679,7 @@ export function UserAuthView({
                                 ? "text-[#222222]"
                                 : "text-[var(--text-muted)]"
                             }`}
-                            style={{ fontFamily: "var(--font-geist-sans), sans-serif" }}
+                            style={{ fontFamily: "var(--font-prompt), sans-serif" }}
                           >
                             {t.birthDateLabel}
                           </label>
@@ -1735,7 +1718,7 @@ export function UserAuthView({
                               ? "text-[#222222]"
                               : "text-[var(--text-muted)]"
                           }`}
-                          style={{ fontFamily: "var(--font-geist-sans), sans-serif" }}
+                          style={{ fontFamily: "var(--font-prompt), sans-serif" }}
                         >
                           {t.corporateEmailLabel}
                         </label>
@@ -1768,7 +1751,7 @@ export function UserAuthView({
                                 ? "text-[#222222] placeholder-[var(--text-muted)]"
                                 : "text-white placeholder-[var(--text-muted)]"
                             }`}
-                            style={{ fontFamily: "var(--font-geist-sans), sans-serif" }}
+                            style={{ fontFamily: "var(--font-prompt), sans-serif" }}
                           />
                         </div>
                       </div>
@@ -1783,7 +1766,7 @@ export function UserAuthView({
                               ? "text-[#222222]"
                               : "text-[var(--text-muted)]"
                           }`}
-                          style={{ fontFamily: "var(--font-geist-sans), sans-serif" }}
+                          style={{ fontFamily: "var(--font-prompt), sans-serif" }}
                         >
                           {t.phoneLabel}
                         </label>
@@ -1816,7 +1799,7 @@ export function UserAuthView({
                                 ? "text-[#222222] placeholder-[var(--text-muted)]"
                                 : "text-white placeholder-[var(--text-muted)]"
                             }`}
-                            style={{ fontFamily: "var(--font-geist-sans), sans-serif" }}
+                            style={{ fontFamily: "var(--font-prompt), sans-serif" }}
                           />
                         </div>
                       </div>
@@ -1832,7 +1815,7 @@ export function UserAuthView({
                                 ? "text-[#222222]"
                                 : "text-[var(--text-muted)]"
                             }`}
-                            style={{ fontFamily: "var(--font-geist-sans), sans-serif" }}
+                            style={{ fontFamily: "var(--font-prompt), sans-serif" }}
                           >
                             {t.passwordLabel}
                           </label>
@@ -1863,7 +1846,7 @@ export function UserAuthView({
                                 ? "text-[#222222] placeholder-[var(--text-muted)]"
                                 : "text-white placeholder-[var(--text-muted)]"
                             }`}
-                            style={{ fontFamily: "var(--font-geist-sans), sans-serif" }}
+                            style={{ fontFamily: "var(--font-prompt), sans-serif" }}
                           />
                           <button
                             type="button"
@@ -1899,7 +1882,7 @@ export function UserAuthView({
                               ? "text-[#383838]"
                               : "text-[var(--text-muted)]"
                           }`}
-                          style={{ fontFamily: "var(--font-geist-sans), sans-serif" }}
+                          style={{ fontFamily: "var(--font-prompt), sans-serif" }}
                         >
                           {t.passwordConditions}
                         </p>
@@ -1916,7 +1899,7 @@ export function UserAuthView({
                                 ? "text-[#222222]"
                                 : "text-[var(--text-muted)]"
                             }`}
-                            style={{ fontFamily: "var(--font-geist-sans), sans-serif" }}
+                            style={{ fontFamily: "var(--font-prompt), sans-serif" }}
                           >
                             {t.confirmPasswordLabel}
                           </label>
@@ -1953,7 +1936,7 @@ export function UserAuthView({
                                 ? "text-[#222222] placeholder-[var(--text-muted)]"
                                 : "text-white placeholder-[var(--text-muted)]"
                             }`}
-                            style={{ fontFamily: "var(--font-geist-sans), sans-serif" }}
+                            style={{ fontFamily: "var(--font-prompt), sans-serif" }}
                           />
                           <button
                             type="button"
@@ -1979,7 +1962,7 @@ export function UserAuthView({
                             ? "bg-[#222222] border-[#222222] text-white hover:bg-white hover:text-[#222222] hover:border-slate-300"
                             : "bg-[var(--cards)] border-[#444444] text-white hover:bg-white hover:text-slate-950 hover:border-white"
                         }`}
-                        style={{ fontFamily: "var(--font-geist-sans), sans-serif" }}
+                        style={{ fontFamily: "var(--font-prompt), sans-serif" }}
                       >
                         <span>{t.createAccountBtn}</span>
                         <ArrowRight size={16} />
@@ -2037,7 +2020,7 @@ export function UserAuthView({
                   </h3>
                   <p
                     className={`text-[12px] ${isLight ? "text-[#383838]" : "text-[var(--text-muted)]"}`}
-                    style={{ fontFamily: "var(--font-geist-sans), sans-serif" }}
+                    style={{ fontFamily: "var(--font-prompt), sans-serif" }}
                   >
                     {t.modalSubtitle}
                   </p>
@@ -2064,7 +2047,7 @@ export function UserAuthView({
                   ? "bg-slate-50 border-slate-200 text-[#222222]"
                   : "bg-[var(--input-bg)] border-[#444444] text-[var(--text-secondary)]"
               }`}
-              style={{ fontFamily: "var(--font-geist-sans), sans-serif" }}
+              style={{ fontFamily: "var(--font-prompt), sans-serif" }}
             >
               <div>
                 <h4 className={`font-bold mb-0.5 ${isLight ? "text-[#222222]" : "text-white"}`}>
@@ -2112,7 +2095,7 @@ export function UserAuthView({
                   className={`text-[12.5px] leading-[17px] ${
                     isLight ? "text-[#222222]" : "text-white"
                   }`}
-                  style={{ fontFamily: "var(--font-geist-sans), sans-serif" }}
+                  style={{ fontFamily: "var(--font-prompt), sans-serif" }}
                 >
                   {t.modalCheckboxPre}
                   <span className="font-semibold underline cursor-pointer hover:text-black dark:hover:text-white">{t.modalTos}</span>
@@ -2200,7 +2183,7 @@ export function UserAuthView({
               className={`text-[13px] leading-[19px] max-w-[300px] mb-6 ${
                 isLight ? "text-[var(--text-muted)]" : "text-[var(--text-muted)]"
               }`}
-              style={{ fontFamily: "var(--font-geist-sans), sans-serif" }}
+              style={{ fontFamily: "var(--font-prompt), sans-serif" }}
             >
               {isModalSuccess
                 ? lang === "TH"
@@ -2299,7 +2282,7 @@ export function UserAuthView({
               className={`text-[13px] leading-[19px] mb-6 px-1 ${
                 isLight ? "text-[#383838]" : "text-[var(--text-secondary)]"
               }`}
-              style={{ fontFamily: "var(--font-geist-sans), sans-serif" }}
+              style={{ fontFamily: "var(--font-prompt), sans-serif" }}
             >
               {errorModal.message}
             </p>
@@ -2339,7 +2322,7 @@ export function UserAuthView({
             className={`text-[12px] font-normal leading-[16px] ${
               isLight ? "text-[#383838]" : "text-[var(--text-muted)]"
             }`}
-            style={{ fontFamily: "var(--font-geist-sans), sans-serif" }}
+            style={{ fontFamily: "var(--font-prompt), sans-serif" }}
           >
             {t.footerSecured}
           </p>
@@ -2417,7 +2400,15 @@ function RecentAccountAvatar({
   isLight: boolean;
 }) {
   const [imageFailed, setImageFailed] = useState(false);
-  useEffect(() => setImageFailed(false), [avatarUrl]);
+  useEffect(() => {
+    let active = true;
+    queueMicrotask(() => {
+      if (active) setImageFailed(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [avatarUrl]);
 
   return (
     <div

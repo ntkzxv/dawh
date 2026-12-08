@@ -2,25 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import {
-  Building2,
-  Database,
-  Globe2,
-  Server,
-  ShieldCheck,
-  CheckCircle2,
-  Sliders,
-  BellRing,
-  ExternalLink,
-  Laptop,
-  Moon,
-  Sun,
-  Lock,
-  ArrowRight,
-  HardDrive,
-  Cpu,
-  RefreshCw,
-} from "lucide-react";
+import { Building2, Database, Globe2, Server, ShieldCheck, CheckCircle2, Sliders, ExternalLink, Moon, Sun, Lock, ArrowRight, HardDrive, Cpu, RefreshCw } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { HeaderNavbar } from "@/components/navbar";
 import { useTheme } from "@/context/ThemeContext";
@@ -58,7 +40,9 @@ export default function Settings() {
   // Load Organization data
   useEffect(() => {
     let active = true;
-    setOrgLoading(true);
+    queueMicrotask(() => {
+      if (active) setOrgLoading(true);
+    });
     warehouseApi
       .organization()
       .then((data) => {
@@ -73,7 +57,7 @@ export default function Settings() {
       .catch(() => {
         // Fallback for UI preview if API is not yet seeded
         if (!active) return;
-        setOrgName("Horizon Logistics (DAWH WMS)");
+        setOrgName("DAWH");
         setOrgPhone("02-000-0000");
         setOrgAddress("88/1 อาคารคลังสินค้าและโลจิสติกส์ ถนนบางนา-ตราด สมุทรปราการ");
       })
@@ -82,14 +66,17 @@ export default function Settings() {
       });
 
     // Load saved client preferences
-    try {
-      const savedSound = localStorage.getItem("dawh_pref_sound");
-      if (savedSound !== null) setSoundEnabled(savedSound === "true");
-      const savedCompact = localStorage.getItem("dawh_pref_compact");
-      if (savedCompact !== null) setCompactMode(savedCompact === "true");
-    } catch {
-      // Non-blocking
-    }
+    queueMicrotask(() => {
+      if (!active) return;
+      try {
+        const savedSound = localStorage.getItem("dawh_pref_sound");
+        if (savedSound !== null) setSoundEnabled(savedSound === "true");
+        const savedCompact = localStorage.getItem("dawh_pref_compact");
+        if (savedCompact !== null) setCompactMode(savedCompact === "true");
+      } catch {
+        // Non-blocking
+      }
+    });
 
     return () => {
       active = false;
@@ -150,7 +137,7 @@ export default function Settings() {
       className={`h-screen w-full flex flex-col overflow-hidden transition-colors duration-300 ${
         isLight ? "bg-[#F8FAFC] text-[#222222]" : "bg-[#2C2C2C] text-[#FFFFFF] selection:bg-white/20"
       }`}
-      style={{ fontFamily: "var(--font-geist-sans), sans-serif" }}
+      style={{ fontFamily: "var(--font-prompt), sans-serif" }}
     >
       {/* Header Bar */}
       <div className="shrink-0 w-full z-40">
@@ -230,7 +217,7 @@ export default function Settings() {
                       className="text-[16px] font-bold tracking-tight"
                       style={{ fontFamily: "var(--font-outfit), sans-serif" }}
                     >
-                      Horizon WMS
+                      DAWH WMS
                     </h2>
                     <p className={`text-[12px] ${isLight ? "text-slate-500" : "text-[var(--text-muted)]"}`}>
                       DAWH Logistics Framework v1.0
@@ -356,7 +343,7 @@ export default function Settings() {
                             className="font-bold text-[16px]"
                             style={{ fontFamily: "var(--font-outfit), sans-serif" }}
                           >
-                            {isThai ? "สถานะการทำงานระบบ (Horizon Health)" : "System Health & Operational Status"}
+                            {isThai ? "สถานะการทำงานระบบ (DAWH Health)" : "System Health & Operational Status"}
                           </h3>
                         </div>
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[var(--status-success)]/15 text-[var(--status-success-badge-text)] border border-[var(--status-success)]/30">
@@ -497,7 +484,7 @@ export default function Settings() {
                                 required
                                 value={orgName}
                                 onChange={(e) => setOrgName(e.target.value)}
-                                placeholder="Horizon Logistics Co., Ltd."
+                                placeholder="DAWH Co., Ltd."
                                 className={`h-[42px] px-3.5 rounded-xl border text-sm outline-none transition-all ${
                                   isLight
                                     ? "bg-slate-50 border-slate-300 focus:bg-white focus:border-slate-800 text-slate-900"
@@ -802,7 +789,7 @@ export default function Settings() {
                         <p className={`text-[13px] mt-1 ${isLight ? "text-slate-500" : "text-[var(--text-muted)]"}`}>
                           {isThai
                             ? "สอดคล้องกับข้อกำหนดระบบตรวจนับสินค้าคงคลังและระบบควบคุมความปลอดภัยข้อมูล"
-                            : "Governance guidelines enforced by Horizon WMS Stock Ledger and Session layer."}
+                            : "Governance guidelines enforced by DAWH WMS Stock Ledger and Session layer."}
                         </p>
                       </div>
 

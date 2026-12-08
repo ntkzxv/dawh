@@ -92,7 +92,7 @@ export default function AccountProfile() {
           ? "bg-[var(--canvas)] text-[#222222]"
           : "bg-[var(--canvas)] text-[#FFFFFF] selection:bg-white/20"
       }`}
-      style={{ fontFamily: "var(--font-geist-sans), sans-serif" }}
+      style={{ fontFamily: "var(--font-prompt), sans-serif" }}
     >
       <div className="shrink-0 w-full z-40">
         <HeaderNavbar

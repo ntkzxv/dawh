@@ -2,29 +2,11 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import { useRouter, usePathname } from "next/navigation";
-import Image from "next/image";
-import {
-  Home,
-  Package,
-  Users,
-  ShieldCheck,
-  UserCircle,
-  Sun,
-  Moon,
-  Globe,
-  LogOut,
-  X,
-  ChevronDown,
-  ChevronUp,
-  Layers,
-  Settings,
-  Monitor,
-  User,
-} from "lucide-react";
+import { Home, UserCircle, Sun, Moon, Globe, LogOut, X, ChevronDown, ChevronUp, Settings, Monitor, User } from "lucide-react";
 import { useTheme } from "@/context/ThemeContext";
 import { useAppLanguage, setAppLanguage } from "@/utils/language";
 import { useLoading } from "@/components/loading_screen";
-import { DAWH_LOGOS, getDawhLogo } from "@/config/brand";
+import { getDawhLogo } from "@/config/brand";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAccountMenu } from "@/hooks/useAccountMenu";
 
@@ -77,7 +59,7 @@ export default function MobileNavbar({
       .replace(/\b\w/g, (l: string) => l.toUpperCase());
     return {
       name,
-      employeeCode: (profile as any).employee_code || (profile as any).employee_id || "EMP-0000",
+      employeeCode: profile.staff_code || "EMP-0000",
       role: roleFormatted,
       department: profile.department || (isThai ? "ฝ่ายปฏิบัติการ" : "Operations"),
       avatarUrl: profile.avatar_url || null,
@@ -88,8 +70,15 @@ export default function MobileNavbar({
 
   // Close drawers on route change
   useEffect(() => {
-    setIsAccountSheetOpen(false);
-    setIsSubMenuDrawerOpen(false);
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      setIsAccountSheetOpen(false);
+      setIsSubMenuDrawerOpen(false);
+    });
+    return () => {
+      active = false;
+    };
   }, [pathname]);
 
   // Sub Tabs Fold/Collapse State
@@ -356,7 +345,7 @@ export default function MobileNavbar({
                   <div className="flex items-center justify-between">
                     <h4
                       className="font-bold text-[16px] text-white truncate"
-                      style={{ fontFamily: "'Geist', sans-serif" }}
+                      style={{ fontFamily: "var(--font-prompt), sans-serif" }}
                     >
                       {userProfile.name}
                     </h4>
@@ -470,7 +459,7 @@ export default function MobileNavbar({
                 <div className="flex items-center justify-between">
                   <span
                     className="text-[14px] text-white font-normal"
-                    style={{ fontFamily: "'Geist', sans-serif" }}
+                    style={{ fontFamily: "var(--font-prompt), sans-serif" }}
                   >
                     Console Interface Theme
                   </span>
@@ -506,7 +495,7 @@ export default function MobileNavbar({
                 <div className="flex items-center justify-between">
                   <span
                     className="text-[14px] text-white font-normal"
-                    style={{ fontFamily: "'Geist', sans-serif" }}
+                    style={{ fontFamily: "var(--font-prompt), sans-serif" }}
                   >
                     System Language
                   </span>

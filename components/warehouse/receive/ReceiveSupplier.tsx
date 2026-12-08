@@ -60,14 +60,21 @@ export function SupplierForm({ orders, selectedPoId, onSave, sidePanel = false, 
     return () => controller.abort();
   }, [poId]);
   useEffect(() => {
-    if (po) {
-      setErrors((current) =>
-        current.filter(
-          (error) =>
-            error !== "po" && (po.lines?.length ? error !== "lines" : true),
-        ),
-      );
-    }
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      if (po) {
+        setErrors((current) =>
+          current.filter(
+            (error) =>
+              error !== "po" && (po.lines?.length ? error !== "lines" : true),
+          ),
+        );
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [po]);
   const searchableOrders = poSearch.trim().length >= 2 ? searchResults : [];
   const availableOrders = [...new Map([...orders, ...searchableOrders, ...(po ? [po] : [])].map((item) => [item.id, item])).values()].filter((item) => !item.closed_at);

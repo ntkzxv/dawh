@@ -296,7 +296,9 @@ export default function ReceiveScreen() {
   useEffect(() => {
     if (!selectedSupplierReceiptId) return;
     const controller = new AbortController();
-    setSupplierDetailLoading(true);
+    queueMicrotask(() => {
+      if (!controller.signal.aborted) setSupplierDetailLoading(true);
+    });
     void warehouseApi
       .supplierReceipt(selectedSupplierReceiptId)
       .then((item) => {
@@ -385,8 +387,7 @@ export default function ReceiveScreen() {
     pageControllersRef.current.set(resource, controller);
     setLoadingMore((current) => new Set(current).add(resource));
     try {
-      let result: ApiListPage<{ id: number }>;
-      result = await fetchResourcePage(resource, cursor, controller.signal);
+      const result: ApiListPage<{ id: number }> = await fetchResourcePage(resource, cursor, controller.signal);
       setData((current) => {
         if (!current || current.step !== activeStep || current.query !== debouncedSearch || current.filterValue !== filterValue) return current;
         const combined = <T extends { id: number }>(items: T[], added: T[]) => {
@@ -429,8 +430,7 @@ export default function ReceiveScreen() {
     pageControllersRef.current.set(resource, controller);
     setLoadingMore((current) => new Set(current).add(resource));
     try {
-      let result: ApiListPage<{ id: number }>;
-      result = await fetchResourcePage(resource, cursor, controller.signal);
+      const result: ApiListPage<{ id: number }> = await fetchResourcePage(resource, cursor, controller.signal);
       setData((current) => {
         if (!current || current.step !== activeStep || current.query !== debouncedSearch || current.filterValue !== filterValue) return current;
         const pages = { ...current.pages, [resource]: result.page };

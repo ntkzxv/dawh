@@ -1,25 +1,12 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import {
-  ChevronLeft,
-  ChevronUp,
-  LayoutGrid,
-  Layers,
-  Sun,
-  Moon,
-  Menu,
-  X,
-  PackageCheck,
-  Boxes,
-  ArrowLeftRight,
-  RotateCw,
-} from "lucide-react";
+import { ChevronLeft, ChevronUp, LayoutGrid, Layers, RotateCw } from "lucide-react";
 import { useRouter, usePathname } from "next/navigation";
 import Image from "next/image";
 import { useTheme } from "@/context/ThemeContext";
 import { useLoading } from "@/components/loading_screen";
-import { useAppLanguage, setAppLanguage } from "@/utils/language";
+import { useAppLanguage } from "@/utils/language";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAccountMenu } from "@/hooks/useAccountMenu";
 import DropdownMenu from "./DropdownMenu";
@@ -105,7 +92,14 @@ export default function NavbarMain({
     : (logoUrl || (isLight ? logoWhiteUrl : logoDarkUrl));
 
   useEffect(() => {
-    setLogoError(false);
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      setLogoError(false);
+    });
+    return () => {
+      active = false;
+    };
   }, [currentLogo]);
 
   useEffect(() => {
@@ -155,23 +149,37 @@ export default function NavbarMain({
 
   // Sync with localStorage on mount
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem("dawh_sidebar_minimized");
-      if (saved !== null) {
-        const parsed = JSON.parse(saved);
-        setIsMinimized(parsed);
-        onMinimizedChange?.(parsed);
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      try {
+        const saved = localStorage.getItem("dawh_sidebar_minimized");
+        if (saved !== null) {
+          const parsed = JSON.parse(saved);
+          setIsMinimized(parsed);
+          onMinimizedChange?.(parsed);
+        }
+      } catch {
+        // Non-blocking
       }
-    } catch {
-      // Non-blocking
-    }
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Sync when parent changes initialMinimized
   useEffect(() => {
-    if (initialMinimized !== undefined) {
-      setIsMinimized(initialMinimized);
-    }
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      if (initialMinimized !== undefined) {
+        setIsMinimized(initialMinimized);
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [initialMinimized]);
 
   const handleToggleMinimize = () => {
