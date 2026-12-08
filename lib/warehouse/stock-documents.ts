@@ -60,18 +60,17 @@ function parseLines(kind: Kind, raw: unknown): Line[] {
     throw new ValidationError({ lines: "Use one line per product." });
   return lines;
 }
-// Moves serials out of warehouseId: to destinationId when set, otherwise marks them ISSUED.
+// Takes serials out of warehouseId (ISSUED, no warehouse). A sent transfer keeps them in this state until received.
 export async function issueSerials(
   client: PoolClient,
   productId: number,
   serialNumbers: string[],
   warehouseId: number,
-  destinationId: number | null = null,
 ) {
   for (const serial of serialNumbers) {
     const moved = await client.query(
-      `UPDATE app.product_serials SET warehouse_id=$1,status=$2 WHERE product_id=$3 AND serial_no=$4 AND warehouse_id=$5 AND status='AVAILABLE' RETURNING id`,
-      [destinationId, destinationId ? "AVAILABLE" : "ISSUED", productId, serial, warehouseId],
+      `UPDATE app.product_serials SET warehouse_id=NULL,status='ISSUED' WHERE product_id=$1 AND serial_no=$2 AND warehouse_id=$3 AND status='AVAILABLE' RETURNING id`,
+      [productId, serial, warehouseId],
     );
     if (!moved.rowCount)
       throw new ApiError(
@@ -183,16 +182,12 @@ export async function postStockDocument(
         [destinationDocId, sourceDocId],
       );
     }
+    // A transfer debits only the source; the paired destination document stays empty until receiveTransfer.
     for (const line of orderedLines) {
-      const source = { documentId: sourceDocId, warehouseId, productId: line.productId, quantity: line.delta, serialNumbers: line.serialNumbers };
-      if (destinationDocId && destinationId) {
-        const dest = { documentId: destinationDocId, warehouseId: destinationId, productId: line.productId, quantity: line.delta.slice(1), serialNumbers: line.serialNumbers };
-        for (const posting of warehouseId < destinationId ? [source, dest] : [dest, source])
-          await postInventoryLine(client, posting);
-      } else await postInventoryLine(client, source);
+      await postInventoryLine(client, { documentId: sourceDocId, warehouseId, productId: line.productId, quantity: line.delta, serialNumbers: line.serialNumbers });
       if (!tracked.get(line.productId)) continue;
       if (Number(line.delta) < 0) {
-        await issueSerials(client, line.productId, line.serialNumbers, warehouseId, destinationId);
+        await issueSerials(client, line.productId, line.serialNumbers, warehouseId);
       } else {
         for (const serial of line.serialNumbers)
           await client.query(
@@ -274,19 +269,27 @@ export async function reverseDocumentInTx(
   original: { kind: string; warehouse_id: number; transfer_pair_id: number | null },
   reason: string,
 ) {
-  const originalIds = original.transfer_pair_id
+  let originalIds = original.transfer_pair_id
     ? [documentId, original.transfer_pair_id]
     : [documentId];
-  const originals = await client.query<{
+  const locked = await client.query<{
     id: number;
     warehouse_id: number;
     kind: string;
+    received_at: Date | null;
   }>(
-    `SELECT id,warehouse_id,kind FROM app.inventory_documents WHERE id=ANY($1::integer[]) ORDER BY id FOR UPDATE`,
+    `SELECT id,warehouse_id,kind,received_at FROM app.inventory_documents WHERE id=ANY($1::integer[]) ORDER BY id FOR UPDATE`,
     [originalIds],
   );
-  if (originals.rowCount !== originalIds.length)
+  if (locked.rowCount !== originalIds.length)
     throw new NotFoundError("Transfer pair");
+  // Destination = higher id of the pair. Not yet received: only the source was debited, so only it is reversed.
+  const inTransit =
+    original.kind === "TRANSFER" &&
+    originalIds.length === 2 &&
+    locked.rows[1].received_at == null;
+  const originals = inTransit ? { ...locked, rows: [locked.rows[0]] } : locked;
+  if (inTransit) originalIds = [locked.rows[0].id];
   for (const doc of originals.rows) {
     const warehouse = await client.query<{ branch_id: number }>(
       `SELECT branch_id FROM app.warehouses WHERE id=$1`,
@@ -367,27 +370,30 @@ export async function reverseDocumentInTx(
     for (const line of transferLines.rows.filter((item) =>
       item.quantity.startsWith("-"),
     )) {
-      const destination = transferLines.rows.find(
-        (item) =>
-          item.product_id === line.product_id &&
-          !item.quantity.startsWith("-"),
-      );
-      if (!destination)
+      const destination = inTransit
+        ? null
+        : transferLines.rows.find(
+            (item) =>
+              item.product_id === line.product_id &&
+              !item.quantity.startsWith("-"),
+          );
+      if (!inTransit && !destination)
         throw new ApiError(
           409,
           "TRANSFER_INCOMPLETE",
           "Transfer pair is incomplete.",
         );
       for (const serial of line.serial_numbers) {
-        const changed = await client.query(
-          `UPDATE app.product_serials SET warehouse_id=$1 WHERE product_id=$2 AND serial_no=$3 AND warehouse_id=$4 AND status='AVAILABLE' RETURNING id`,
-          [
-            line.warehouse_id,
-            line.product_id,
-            serial,
-            destination.warehouse_id,
-          ],
-        );
+        // In transit the serial has no warehouse (ISSUED); after receive it is AVAILABLE in the destination.
+        const changed = destination
+          ? await client.query(
+              `UPDATE app.product_serials SET warehouse_id=$1 WHERE product_id=$2 AND serial_no=$3 AND warehouse_id=$4 AND status='AVAILABLE' RETURNING id`,
+              [line.warehouse_id, line.product_id, serial, destination.warehouse_id],
+            )
+          : await client.query(
+              `UPDATE app.product_serials SET warehouse_id=$1,status='AVAILABLE' WHERE product_id=$2 AND serial_no=$3 AND warehouse_id IS NULL AND status='ISSUED' RETURNING id`,
+              [line.warehouse_id, line.product_id, serial],
+            );
         if (!changed.rowCount)
           throw new ApiError(
             409,
@@ -432,4 +438,82 @@ export async function reverseDocumentInTx(
     );
   }
   return reverseIds;
+}
+
+// Destination side confirms arrival: credits the destination for the whole document, exactly once.
+export async function receiveTransfer(actor: Actor, documentId: number) {
+  requireRole(actor, ["ADMIN", "CEO", "MANAGER", "COUNTER_STAFF"]);
+  return withRetryableTransaction(async (client) => {
+    const found = await client.query<{ transfer_pair_id: number | null }>(
+      `SELECT transfer_pair_id FROM app.inventory_documents WHERE id=$1 AND kind='TRANSFER'`,
+      [documentId],
+    );
+    const pairId = found.rows[0]?.transfer_pair_id;
+    if (!pairId) throw new NotFoundError("Transfer");
+    // Same lock order as reversal (ascending id): source first, destination second.
+    const docs = await client.query<{
+      id: number;
+      warehouse_id: number;
+      branch_id: number;
+      received_at: Date | null;
+    }>(
+      `SELECT d.id,d.warehouse_id,w.branch_id,d.received_at FROM app.inventory_documents d
+       JOIN app.warehouses w ON w.id=d.warehouse_id
+       WHERE d.id=ANY($1::integer[]) ORDER BY d.id FOR UPDATE OF d`,
+      [[documentId, pairId]],
+    );
+    if (docs.rowCount !== 2) throw new NotFoundError("Transfer pair");
+    const [source, destination] = docs.rows;
+    requireBranch(actor, destination.branch_id);
+    const reversed = await client.query(
+      `SELECT 1 FROM app.inventory_documents WHERE kind='REVERSAL' AND reverses_document_id=ANY($1::integer[])`,
+      [[source.id, destination.id]],
+    );
+    if (reversed.rowCount)
+      throw new ApiError(409, "TRANSFER_REVERSED", "This transfer was reversed.");
+    if (destination.received_at)
+      throw new ApiError(409, "ALREADY_RECEIVED", "This transfer was already received.");
+    const lines = await client.query<{
+      product_id: number;
+      quantity: string;
+      serial_numbers: string[];
+    }>(
+      `SELECT product_id,quantity,serial_numbers FROM app.inventory_document_lines WHERE document_id=$1 ORDER BY product_id`,
+      [source.id],
+    );
+    for (const line of lines.rows) {
+      await postInventoryLine(client, {
+        documentId: destination.id,
+        warehouseId: destination.warehouse_id,
+        productId: line.product_id,
+        quantity: line.quantity.replace(/^-/, ""),
+        serialNumbers: line.serial_numbers,
+      });
+      for (const serial of line.serial_numbers) {
+        const moved = await client.query(
+          `UPDATE app.product_serials SET warehouse_id=$1,status='AVAILABLE' WHERE product_id=$2 AND serial_no=$3 AND warehouse_id IS NULL AND status='ISSUED' RETURNING id`,
+          [destination.warehouse_id, line.product_id, serial],
+        );
+        if (!moved.rowCount)
+          throw new ApiError(
+            409,
+            "SERIAL_NOT_AVAILABLE",
+            `Serial ${serial} cannot be received.`,
+          );
+      }
+    }
+    await client.query(
+      `UPDATE app.inventory_documents SET received_at=now(),received_by_id=$1 WHERE id=$2`,
+      [actor.id, destination.id],
+    );
+    await audit(
+      client,
+      actor,
+      "STOCK_TRANSFER_RECEIVED",
+      "inventory_documents",
+      source.id,
+      { sourceDocumentId: source.id, destinationDocumentId: destination.id, warehouseId: destination.warehouse_id },
+    );
+    return { inventoryDocumentId: source.id, destinationDocumentId: destination.id };
+  });
 }

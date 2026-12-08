@@ -231,9 +231,11 @@ describe("listSellableStock", () => {
 
 describe("listSales customerId filter", () => {
   it("passes customerId as the last param and rejects a bad one", async () => {
-    query.mockResolvedValueOnce(result());
+    query.mockResolvedValue(result([{ total: 0 }]));
     await listSales(counter, new URLSearchParams({ customerId: "5" }));
+    // call 0 = count query (filters only); call 1 = page query (filters + limit, offset)
     expect(query.mock.calls[0][1].at(-1)).toBe(5);
+    expect(query.mock.calls[1][1].slice(-3)).toEqual([5, 10, 0]);
     await expect(listSales(counter, new URLSearchParams({ customerId: "abc" }))).rejects.toMatchObject({ status: 400 });
   });
 });

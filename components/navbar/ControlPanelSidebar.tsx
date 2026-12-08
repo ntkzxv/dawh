@@ -68,9 +68,14 @@ export default function ControlPanelSidebar({
   const [logoErrorSource, setLogoErrorSource] = useState<string | null>(null);
 
   useEffect(() => {
-    if (pendingPath && pathname === pendingPath.split("?")[0]) {
-      setPendingPath(null);
-    }
+    if (!pendingPath || pathname !== pendingPath.split("?")[0]) return;
+    let active = true;
+    queueMicrotask(() => {
+      if (active) setPendingPath(null);
+    });
+    return () => {
+      active = false;
+    };
   }, [pathname, pendingPath]);
 
   useEffect(() => {

@@ -132,8 +132,8 @@ export default function TransferAuditBoard() {
           <MetricCard
             icon={<Check size={16} />}
             label={isThai ? "เสร็จสิ้น" : "Completed"}
-            value={summary ? summary.total - summary.reversedTotal : undefined}
-            detail={isThai ? "โอนและปรับยอดคลังแล้ว" : "Posted to both warehouses"}
+            value={summary ? summary.total - summary.reversedTotal - summary.inTransitTotal : undefined}
+            detail={isThai ? "คลังปลายทางรับสินค้าแล้ว" : "Received by the destination warehouse"}
             isLight={isLight}
             loading={pageLoading}
             tone="success"
@@ -265,9 +265,10 @@ export default function TransferAuditBoard() {
 
 function TransferStatus({ status, isThai }: { status: StockTransfer["status"]; isThai: boolean }) {
   const completed = status === "COMPLETED";
+  const inTransit = status === "IN_TRANSIT";
   return (
-    <span className={`inline-flex whitespace-nowrap rounded-md border px-2 py-1 text-[11px] font-semibold ${completed ? "border-[var(--status-success)]/30 bg-[var(--status-success)]/10 text-[var(--status-success-badge-text)]" : "border-[var(--status-warning)]/30 bg-[var(--status-warning)]/10 text-[var(--status-warning-badge-text)]"}`}>
-      {completed ? (isThai ? "เสร็จสิ้น" : "Completed") : (isThai ? "กลับรายการ" : "Reversed")}
+    <span className={`inline-flex whitespace-nowrap rounded-md border px-2 py-1 text-[11px] font-semibold ${completed ? "border-[var(--status-success)]/30 bg-[var(--status-success)]/10 text-[var(--status-success-badge-text)]" : inTransit ? "border-[var(--status-info)]/30 bg-[var(--status-info)]/10 text-[var(--status-info)]" : "border-[var(--status-warning)]/30 bg-[var(--status-warning)]/10 text-[var(--status-warning-badge-text)]"}`}>
+      {completed ? (isThai ? "เสร็จสิ้น" : "Completed") : inTransit ? (isThai ? "กำลังขนส่ง" : "In transit") : (isThai ? "กลับรายการ" : "Reversed")}
     </span>
   );
 }

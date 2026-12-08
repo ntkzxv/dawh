@@ -152,12 +152,15 @@ export async function listStockTransfersPage(
       doc.posted_by_id AS operator_id,COALESCE(operator_user.name,'') AS operator_name,
       source.id AS source_warehouse_id,source.name AS source_warehouse_name,
       destination.id AS destination_warehouse_id,destination.name AS destination_warehouse_name,
+      destination.branch_id AS destination_branch_id,destination_doc.received_at,
       (SELECT COUNT(*)::integer FROM app.inventory_document_lines cl WHERE cl.document_id=doc.id) AS line_count,
       CASE WHEN EXISTS (
         SELECT 1 FROM app.inventory_documents reversal
         WHERE reversal.kind='REVERSAL'
           AND reversal.reverses_document_id IN (doc.id,destination_doc.id)
-      ) THEN 'REVERSED' ELSE 'COMPLETED' END AS status
+      ) THEN 'REVERSED'
+      WHEN destination_doc.received_at IS NULL THEN 'IN_TRANSIT'
+      ELSE 'COMPLETED' END AS status
     FROM app.inventory_documents doc
     JOIN app.inventory_documents destination_doc
       ON destination_doc.id=doc.transfer_pair_id
@@ -167,7 +170,7 @@ export async function listStockTransfersPage(
     LEFT JOIN public."user" operator_user ON operator_user.id=posted_user.auth_user_id
     WHERE doc.kind='TRANSFER' AND destination_doc.kind='TRANSFER'
       AND doc.id < destination_doc.id
-      AND ($1::boolean OR (source.branch_id=ANY($2::integer[]) AND destination.branch_id=ANY($2::integer[])))
+      AND ($1::boolean OR (source.branch_id=ANY($2::integer[]) OR destination.branch_id=ANY($2::integer[])))
       AND ($3::integer IS NULL OR source.id=$3 OR destination.id=$3)
       AND ($4::date IS NULL OR doc.posted_at >= $4::date)
       AND ($5::date IS NULL OR doc.posted_at < $5::date+interval '1 day')
@@ -184,11 +187,13 @@ export async function listStockTransfersPage(
       total_lines: number;
       month_total: number;
       reversed_total: number;
+      in_transit_total: number;
     }>(
       `SELECT COUNT(*)::integer AS total,
         COALESCE(SUM(line_count)::integer,0) AS total_lines,
         COUNT(*) FILTER (WHERE posted_at >= date_trunc('month',now()))::integer AS month_total,
-        COUNT(*) FILTER (WHERE status='REVERSED')::integer AS reversed_total
+        COUNT(*) FILTER (WHERE status='REVERSED')::integer AS reversed_total,
+        COUNT(*) FILTER (WHERE status='IN_TRANSIT')::integer AS in_transit_total
       FROM (${docsSelect}) d`,
       params,
     ),
@@ -221,6 +226,7 @@ export async function listStockTransfersPage(
       totalLines: row.total_lines,
       monthTotal: row.month_total,
       reversedTotal: row.reversed_total,
+      inTransitTotal: row.in_transit_total,
     },
   };
 }

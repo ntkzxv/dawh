@@ -43,7 +43,7 @@ import {
   type CatalogItem,
   type StockTransfer,
 } from "@/lib/api/warehouse";
-import { canManageStock } from "@/lib/contracts/warehouse-policy";
+import { canManageStock, isGlobalRole } from "@/lib/contracts/warehouse-policy";
 import { useAppLanguage } from "@/utils/language";
 import { Empty, Field, message, Notice, sanitizeWholeNumberInput, useRemote } from "./Ui";
 import { ProductSearchSelect } from "./ProductSearchSelect";
@@ -86,6 +86,7 @@ export default function TransferScreen() {
   const [success, setSuccess] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
+  const [receivingId, setReceivingId] = useState<number | null>(null);
   const filtersRef = useRef<HTMLDivElement>(null);
 
   const loadTransfers = useCallback(
@@ -123,6 +124,12 @@ export default function TransferScreen() {
       ? data
       : null;
   const canCreate = canManageStock(account?.me?.role);
+  const canReceive = (item: StockTransfer) => {
+    const me = account?.me;
+    if (!me || item.status !== "IN_TRANSIT") return false;
+    if (isGlobalRole(me.role)) return true;
+    return (me.role === "MANAGER" || me.role === "COUNTER_STAFF") && me.branchIds.includes(item.destination_branch_id);
+  };
   const activeFilterCount = Number(Boolean(warehouseFilter)) + Number(Boolean(fromDate)) + Number(Boolean(toDate));
   const totalPages = Math.ceil((activeData?.page.total ?? 0) / pageSize);
   const pageLoading = Boolean(account?.loading) || (!activeData && (loading || !error)) ||
@@ -171,7 +178,7 @@ export default function TransferScreen() {
     setSuccess(null);
     try {
       await warehouseApi.createStockDocument({ ...body, kind: "TRANSFER" });
-      setSuccess(isThai ? "โอนสินค้าแล้ว และปรับยอดทั้งสองคลังเรียบร้อย" : "Transfer posted. Both warehouse balances are updated.");
+      setSuccess(isThai ? "ส่งโอนสินค้าแล้ว ตัดยอดคลังต้นทางแล้ว คลังปลายทางจะได้รับยอดเมื่อกดรับสินค้า" : "Transfer sent. Source stock is deducted; the destination is credited when it receives the goods.");
       setFormOpen(false);
       setPage(1);
       await refresh();
@@ -200,6 +207,24 @@ export default function TransferScreen() {
     }
   };
 
+  const receiveTransfer = async (item: StockTransfer) => {
+    if (receivingId !== null) return;
+    if (!window.confirm(isThai ? `ยืนยันรับสินค้าโอน ${item.record_no} เข้าคลัง ${item.destination_warehouse_name}?` : `Confirm receiving ${item.record_no} into ${item.destination_warehouse_name}?`)) return;
+    setReceivingId(item.id);
+    setFailure(null);
+    setSuccess(null);
+    try {
+      await warehouseApi.receiveTransfer(item.id);
+      setSelectedTransfer(null);
+      setSuccess(isThai ? "รับสินค้าเข้าคลังปลายทางแล้ว" : "Transfer received into the destination warehouse.");
+      await refresh();
+    } catch (cause) {
+      setFailure(message(cause, isThai));
+    } finally {
+      setReceivingId(null);
+    }
+  };
+
   const exportTransfers = () => {
     if (!activeData?.items.length) return;
     const rows = [
@@ -211,7 +236,7 @@ export default function TransferScreen() {
         item.source_warehouse_name,
         item.destination_warehouse_name,
         item.line_count,
-        item.status === "COMPLETED" ? (isThai ? "เสร็จสิ้น" : "Completed") : (isThai ? "กลับรายการ" : "Reversed"),
+        item.status === "COMPLETED" ? (isThai ? "เสร็จสิ้น" : "Completed") : item.status === "IN_TRANSIT" ? (isThai ? "กำลังขนส่ง" : "In transit") : (isThai ? "กลับรายการ" : "Reversed"),
         formatDate(item.posted_at, isThai),
         item.operator_name,
         item.reason,
@@ -236,12 +261,30 @@ export default function TransferScreen() {
       header: isThai ? "สถานะ" : "Status",
       render: (item) => item.status === "COMPLETED" ? (
         <span className="inline-flex rounded-[4px] bg-[var(--status-success)]/10 px-2 py-1 text-[11px] font-semibold text-[var(--status-success-badge-text)]">{isThai ? "เสร็จสิ้น" : "Completed"}</span>
+      ) : item.status === "IN_TRANSIT" ? (
+        <span className="inline-flex rounded-[4px] bg-[var(--status-warning)]/10 px-2 py-1 text-[11px] font-semibold text-[var(--status-warning-badge-text)]">{isThai ? "กำลังขนส่ง" : "In transit"}</span>
       ) : (
         <span className={`inline-flex rounded-[4px] px-2 py-1 text-[11px] font-semibold ${isLight ? "bg-[#E4E4E7] text-[var(--text-muted)]" : "bg-[var(--text-muted)]/15 text-[var(--text-muted)]"}`}>{isThai ? "กลับรายการ" : "Reversed"}</span>
       ),
     },
     { key: "date", header: isThai ? "วันที่บันทึก" : "Recorded", className: "whitespace-nowrap text-xs", render: (item) => formatDate(item.posted_at, isThai) },
     { key: "operator", header: isThai ? "ผู้บันทึก" : "Recorded by", render: (item) => item.operator_name || "—" },
+    {
+      key: "actions",
+      header: "",
+      align: "right",
+      render: (item) => canReceive(item) ? (
+        <button
+          type="button"
+          disabled={receivingId !== null}
+          onClick={(event) => { event.stopPropagation(); void receiveTransfer(item); }}
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--status-success)]/30 px-2.5 text-xs font-semibold text-[var(--status-success-text)] transition-colors hover:bg-[var(--status-success)]/10 disabled:opacity-60"
+        >
+          {receivingId === item.id ? <Loader2 size={13} className="animate-spin" aria-hidden="true" /> : <ArrowDownLeft size={13} aria-hidden="true" />}
+          {isThai ? "รับสินค้า" : "Receive"}
+        </button>
+      ) : null,
+    },
   ];
 
   return (
@@ -399,8 +442,11 @@ export default function TransferScreen() {
             <TransferDetails
               transfer={selectedTransfer}
               isThai={isThai}
-              canReverse={canCreate && selectedTransfer.status === "COMPLETED"}
+              canReverse={canCreate && selectedTransfer.status !== "REVERSED"}
               onReverse={() => void reverseTransfer(selectedTransfer.id)}
+              canReceive={canReceive(selectedTransfer)}
+              receiving={receivingId === selectedTransfer.id}
+              onReceive={() => void receiveTransfer(selectedTransfer)}
             />
           </SidePanel>
         )}
@@ -442,11 +488,17 @@ function TransferDetails({
   isThai,
   canReverse,
   onReverse,
+  canReceive,
+  receiving,
+  onReceive,
 }: {
   transfer: StockTransfer;
   isThai: boolean;
   canReverse: boolean;
   onReverse: () => void;
+  canReceive: boolean;
+  receiving: boolean;
+  onReceive: () => void;
 }) {
   const { theme } = useTheme();
   const isLight = theme === "light";
@@ -469,8 +521,8 @@ function TransferDetails({
       </div>
       <div className="flex items-start justify-between gap-4">
         <span className={mutedText}>{isThai ? "สถานะ" : "Status"}</span>
-        <span className={transfer.status === "COMPLETED" ? "font-semibold text-[var(--status-success-text)]" : `font-semibold ${mutedText}`}>
-          {transfer.status === "COMPLETED" ? (isThai ? "เสร็จสิ้น" : "Completed") : (isThai ? "กลับรายการ" : "Reversed")}
+        <span className={transfer.status === "COMPLETED" ? "font-semibold text-[var(--status-success-text)]" : transfer.status === "IN_TRANSIT" ? "font-semibold text-[var(--status-warning-text)]" : `font-semibold ${mutedText}`}>
+          {transfer.status === "COMPLETED" ? (isThai ? "เสร็จสิ้น" : "Completed") : transfer.status === "IN_TRANSIT" ? (isThai ? "กำลังขนส่ง" : "In transit") : (isThai ? "กลับรายการ" : "Reversed")}
         </span>
       </div>
       <div className="flex items-start justify-between gap-4">
@@ -503,6 +555,17 @@ function TransferDetails({
           </div>
         ))}
       </div>
+      {canReceive && (
+        <button
+          type="button"
+          disabled={receiving}
+          onClick={onReceive}
+          className="mr-2 inline-flex h-10 items-center gap-2 rounded-lg border border-[var(--status-success)]/30 px-3 text-xs font-semibold text-[var(--status-success-text)] transition-colors hover:bg-[var(--status-success)]/10 disabled:opacity-60"
+        >
+          {receiving ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <ArrowDownLeft size={14} aria-hidden="true" />}
+          {isThai ? "รับสินค้า" : "Receive"}
+        </button>
+      )}
       {canReverse && (
         <button
           type="button"

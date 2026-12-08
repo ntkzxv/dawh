@@ -220,15 +220,18 @@ export type StockTransfer = {
   source_warehouse_name: string;
   destination_warehouse_id: number;
   destination_warehouse_name: string;
+  destination_branch_id: number;
+  received_at: string | null;
   line_count: number;
   lines: StockTransferLine[];
-  status: "COMPLETED" | "REVERSED";
+  status: "IN_TRANSIT" | "COMPLETED" | "REVERSED";
 };
 export type StockTransferSummary = {
   total: number;
   totalLines: number;
   monthTotal: number;
   reversedTotal: number;
+  inTransitTotal: number;
 };
 export type StockTransferPage = {
   items: StockTransfer[];
@@ -625,6 +628,8 @@ export const warehouseApi = {
     ),
   reverseStockDocument: (id: number, reason: string) =>
     data(apiPost<unknown>(`/api/stock/documents/${id}/reverse`, { reason })),
+  receiveTransfer: (documentId: number) =>
+    data(apiPost<unknown>(`/api/stock/transfers/${documentId}/receive`, {})),
   issuesPage: (cursor?: string | null, signal?: AbortSignal) =>
     cursorPage<Issue>("/api/issues", cursorParams(cursor), signal),
   issue: (id: number, signal?: AbortSignal) =>

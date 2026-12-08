@@ -15,7 +15,7 @@ const result = (rows: Record<string, unknown>[] = []) => ({ rows, rowCount: rows
 
 beforeEach(() => {
   query.mockReset();
-  query.mockResolvedValue(result());
+  query.mockResolvedValue(result([{ total: 0 }])); // count query reads rows[0].total
 });
 
 describe("A/R reads", () => {

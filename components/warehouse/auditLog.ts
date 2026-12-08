@@ -36,7 +36,7 @@ export const AUDIT_CATEGORIES: AuditCategory[] = [
     labelEn: "Stock movements",
     descriptionTh: "ลงรายการเบิก ปรับยอด โอนคลัง และกลับรายการ",
     descriptionEn: "Post issues, adjustments, transfers, and reversals",
-    actions: ["STOCK_DOCUMENT_POSTED", "STOCK_DOCUMENT_REVERSED"],
+    actions: ["STOCK_DOCUMENT_POSTED", "STOCK_DOCUMENT_REVERSED", "STOCK_TRANSFER_RECEIVED"],
     entityTypes: ["inventory_documents"],
   },
   {
@@ -131,6 +131,7 @@ const AUDIT_ACTION_LABELS: Record<string, [string, string]> = {
   STOCK_POSTED: ["บันทึกสินค้าเข้าสต็อก", "Stock posted"],
   STOCK_DOCUMENT_POSTED: ["ลงรายการสต็อก", "Stock document posted"],
   STOCK_DOCUMENT_REVERSED: ["กลับรายการสต็อก", "Stock document reversed"],
+  STOCK_TRANSFER_RECEIVED: ["รับสินค้าโอนย้าย", "Transfer received"],
   PO_RECORDED: ["สร้างใบสั่งซื้อ", "Purchase order recorded"],
   PO_REVISED: ["แก้ไขใบสั่งซื้อ", "Purchase order revised"],
   PO_CLOSED: ["ปิดใบสั่งซื้อ", "Purchase order closed"],

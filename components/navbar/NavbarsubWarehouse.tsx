@@ -246,16 +246,29 @@ export default function NavbarsubWarehouse({
       const targetParams = new URLSearchParams(query);
       if (!Array.from(targetParams.entries()).every(([key, value]) => searchParams.get(key) === value)) return;
     }
-    setOptimisticPath(null);
+    let active = true;
+    queueMicrotask(() => {
+      if (active) setOptimisticPath(null);
+    });
+    return () => {
+      active = false;
+    };
   }, [pathname, optimisticPath, searchParams]);
 
   // Auto-expand active group on route change
   useEffect(() => {
-    menuItems.forEach((group) => {
-      if (group.children?.some((child) => isPathActive(child.path, child.matchPathPrefix))) {
-        setExpandedGroups((prev) => ({ ...prev, [group.id]: true }));
-      }
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      menuItems.forEach((group) => {
+        if (group.children?.some((child) => isPathActive(child.path, child.matchPathPrefix))) {
+          setExpandedGroups((prev) => ({ ...prev, [group.id]: true }));
+        }
+      });
     });
+    return () => {
+      active = false;
+    };
   }, [pathname, pendingPath, optimisticPath]);
 
   // Handle outside click, escape key, resize and scroll for minimized flyout
