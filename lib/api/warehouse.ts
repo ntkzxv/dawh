@@ -503,6 +503,13 @@ export const warehouseApi = {
   },
   purchaseOrder: (id: number, signal?: AbortSignal) =>
     data(apiGet<PurchaseOrder>(`/api/purchase-orders/${id}`, { signal })),
+  purchaseOrderPriceHistory: (supplierId: number, signal?: AbortSignal) =>
+    data(
+      apiGet<Record<string, string>>(
+        `/api/purchase-orders/prices?supplierId=${supplierId}`,
+        { signal },
+      ),
+    ),
   createPurchaseOrder: (body: Record<string, unknown>) =>
     data(apiPost<PurchaseOrder>("/api/purchase-orders", body)),
   updatePurchaseOrder: (id: number, body: Record<string, unknown>) =>

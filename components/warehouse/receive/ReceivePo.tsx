@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import type { CatalogItem, PurchaseOrder } from "@/lib/api/warehouse";
+import { useEffect, useState, type FormEvent } from "react";
+import { warehouseApi, type CatalogItem, type PurchaseOrder } from "@/lib/api/warehouse";
 import { button, Field, input, panel, sanitizeWholeNumberInput, subtleButton } from "../Ui";
 import { ProductSearchSelect } from "../ProductSearchSelect";
 import Button from "@/components/common/Button";
@@ -27,10 +27,42 @@ export function PoForm({ suppliers, ceos, onSave, sidePanel = false, onCancel }:
   const [ceoId, setCeoId] = useState("");
   const [date, setDate] = useState("");
   const [note, setNote] = useState("");
-  const [lines, setLines] = useState([{ productId: "", quantity: "", unitPrice: "" }]);
+  const [lines, setLines] = useState([{ productId: "", quantity: "", unitPrice: "", priceEdited: false }]);
+  const [priceHistory, setPriceHistory] = useState<{ supplierId: string; prices: Record<string, string> }>({ supplierId: "", prices: {} });
+  const [priceHistoryError, setPriceHistoryError] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   const [showSaveConfirm, setShowSaveConfirm] = useState(false);
+  useEffect(() => {
+    if (!supplierId) {
+      setPriceHistory({ supplierId: "", prices: {} });
+      setPriceHistoryError(false);
+      return;
+    }
+    const controller = new AbortController();
+    setPriceHistoryError(false);
+    void warehouseApi
+      .purchaseOrderPriceHistory(Number(supplierId), controller.signal)
+      .then((prices) => setPriceHistory({ supplierId, prices }))
+      .catch(() => {
+        if (!controller.signal.aborted) setPriceHistoryError(true);
+      });
+    return () => controller.abort();
+  }, [supplierId]);
+  useEffect(() => {
+    if (priceHistory.supplierId !== supplierId) return;
+    setLines((current) => {
+      let changed = false;
+      const updated = current.map((line) => {
+        if (line.priceEdited || !line.productId) return line;
+        const latestPrice = priceHistory.prices[line.productId] ?? "";
+        if (line.unitPrice === latestPrice) return line;
+        changed = true;
+        return { ...line, unitPrice: latestPrice };
+      });
+      return changed ? updated : current;
+    });
+  }, [priceHistory, supplierId]);
   const cancel = () => {
     if (!onCancel) return;
     const hasEnteredData = Boolean(
@@ -115,16 +147,17 @@ export function PoForm({ suppliers, ceos, onSave, sidePanel = false, onCancel }:
       </Field>
       {lines.map((line, index) => (
         <div key={index} className="space-y-2 rounded-xl border border-slate-200 p-3 dark:border-white/10">
-          <ProductSearchSelect isThai={isThai} value={line.productId} onChange={(value) => updateLine(index, { productId: value })} useCommonDropdown={sidePanel} invalid={hasError(`line-${index}-product`)} dropdownTriggerClassName={`${styles.dropdown} ${hasError(`line-${index}-product`) ? sidePanelInvalidFieldClassName : ""}`} />
+          <ProductSearchSelect isThai={isThai} value={line.productId} onChange={(value) => updateLine(index, { productId: value, unitPrice: "", priceEdited: false })} useCommonDropdown={sidePanel} invalid={hasError(`line-${index}-product`)} dropdownTriggerClassName={`${styles.dropdown} ${hasError(`line-${index}-product`) ? sidePanelInvalidFieldClassName : ""}`} />
           {hasError(`line-${index}-product`) && <SidePanelFieldError>{isThai ? "กรุณาเลือกสินค้า" : "Choose a product."}</SidePanelFieldError>}
           <div className="grid grid-cols-2 gap-2">
             <div><input className={`${fieldClass} ${hasError(`line-${index}-quantity`) ? sidePanelInvalidFieldClassName : ""}`} type="text" inputMode="numeric" pattern="[0-9]*" placeholder={isThai ? "จำนวน" : "Quantity"} required value={line.quantity} onChange={(event) => updateLine(index, { quantity: sanitizeWholeNumberInput(event.target.value, false, line.quantity) })} aria-invalid={hasError(`line-${index}-quantity`)} />{hasError(`line-${index}-quantity`) && <SidePanelFieldError>{isThai ? "ระบุจำนวนสินค้าเป็นจำนวนเต็มมากกว่า 0" : "Enter a whole number greater than 0."}</SidePanelFieldError>}</div>
-            <div><input className={`${fieldClass} ${hasError(`line-${index}-price`) ? sidePanelInvalidFieldClassName : ""}`} type="number" min="0" step="0.01" placeholder={isThai ? "ราคา/หน่วย" : "Price per unit"} required value={line.unitPrice} onChange={(event) => updateLine(index, { unitPrice: event.target.value })} aria-invalid={hasError(`line-${index}-price`)} />{hasError(`line-${index}-price`) && <SidePanelFieldError>{isThai ? "ระบุราคา 0 ขึ้นไป (ทศนิยมไม่เกิน 2 ตำแหน่ง)" : "Enter a nonnegative price with up to 2 decimals."}</SidePanelFieldError>}</div>
+            <div><input className={`${fieldClass} ${hasError(`line-${index}-price`) ? sidePanelInvalidFieldClassName : ""}`} type="number" min="0" step="0.01" placeholder={isThai ? "ราคา/หน่วย" : "Price per unit"} required value={line.unitPrice} onChange={(event) => updateLine(index, { unitPrice: event.target.value, priceEdited: true })} aria-invalid={hasError(`line-${index}-price`)} />{line.unitPrice && !line.priceEdited && <span className="mt-1 block text-xs text-slate-500 dark:text-zinc-400">{isThai ? "เติมจากราคาล่าสุดใน PO ของผู้ขายรายนี้" : "Filled from this supplier’s latest PO price."}</span>}{hasError(`line-${index}-price`) && <SidePanelFieldError>{isThai ? "ระบุราคา 0 ขึ้นไป (ทศนิยมไม่เกิน 2 ตำแหน่ง)" : "Enter a nonnegative price with up to 2 decimals."}</SidePanelFieldError>}</div>
           </div>
           {lines.length > 1 && <button type="button" className="text-sm text-[var(--status-danger-text)]" onClick={() => { setLines((current) => current.filter((_, i) => i !== index)); setErrors((current) => current.filter((error) => !error.startsWith("line-"))); }}>{isThai ? "ลบบรรทัด" : "Remove line"}</button>}
         </div>
       ))}
-      <Button type="button" variant="outline" onClick={() => setLines([...lines, { productId: "", quantity: "", unitPrice: "" }])}>{isThai ? "เพิ่มสินค้า" : "Add product"}</Button>
+      {priceHistoryError && <p role="status" className="text-xs text-[var(--status-danger-text)]">{isThai ? "ดึงราคา PO เดิมไม่สำเร็จ กรุณากรอกราคาเอง" : "Could not load previous PO prices. Enter prices manually."}</p>}
+      <Button type="button" variant="outline" onClick={() => setLines([...lines, { productId: "", quantity: "", unitPrice: "", priceEdited: false }])}>{isThai ? "เพิ่มสินค้า" : "Add product"}</Button>
       <Field label={isThai ? "หมายเหตุ" : "Note"}><textarea className={`${fieldClass} min-h-28 resize-y`} rows={4} value={note} onChange={(event) => setNote(event.target.value)} /></Field>
       {sidePanel ? (
         <div className={sidePanelFooter}>

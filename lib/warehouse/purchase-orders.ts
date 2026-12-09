@@ -64,6 +64,28 @@ export async function listPurchaseOrders(actor: Actor, search: URLSearchParams) 
   params);
   return cursorPageResult(result.rows, limit, (row) => ({ parentId: row.id }));
 }
+
+export async function getPurchaseOrderPriceHistory(actor: Actor, supplierIdValue: unknown) {
+  requireRole(actor, ["ADMIN", "CEO", "MANAGER", "COUNTER_STAFF"]);
+  const supplierId = id(supplierIdValue, "supplierId");
+  const supplier = await timedPoolQuery(
+    `SELECT 1 FROM app.suppliers WHERE id=$1 AND active`,
+    [supplierId],
+  );
+  if (!supplier.rowCount)
+    throw new ValidationError({ supplierId: "Choose an active supplier." });
+
+  const result = await timedPoolQuery<{ product_id: number; unit_price: string }>(
+    `SELECT DISTINCT ON (line.product_id) line.product_id,line.unit_price
+     FROM app.purchase_order_lines line
+     JOIN app.purchase_orders po ON po.id=line.purchase_order_id
+     WHERE po.supplier_id=$1
+     ORDER BY line.product_id,po.ordered_at DESC,po.id DESC,line.id DESC`,
+    [supplierId],
+  );
+  return Object.fromEntries(result.rows.map((row) => [row.product_id, row.unit_price]));
+}
+
 export async function getPurchaseOrder(actor: Actor, poId: number, view: "full" | "lines" = "full") {
   requireRole(actor, ["ADMIN", "CEO", "MANAGER", "COUNTER_STAFF", "EMPLOYEE"]);
   const head = await timedPoolQuery<Record<string, unknown> & { closed_at: Date | null }>(

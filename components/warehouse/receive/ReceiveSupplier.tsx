@@ -6,6 +6,7 @@ import { button, EvidenceLinks, EvidencePicker, Field, input, panel, sanitizeWho
 import Button from "@/components/common/Button";
 import CustomDropdown from "@/components/common/CustomDropdown";
 import DatePicker from "@/components/common/DatePicker";
+import { Loader2 } from "lucide-react";
 import { SidePanelFieldError, sidePanelFormStyles, sidePanelInvalidFieldClassName } from "@/components/common/SidePanel";
 import { useTheme } from "@/context/ThemeContext";
 import { useAppLanguage } from "@/utils/language";
@@ -32,7 +33,9 @@ export function SupplierForm({ orders, selectedPoId, onSave, sidePanel = false, 
   const { theme } = useTheme();
   const styles = sidePanelFormStyles(theme === "light");
   const sidePanelFooter = `${styles.footer} sticky bottom-0 ${theme === "light" ? "bg-white" : "bg-[var(--cards)]"}`;
-  const [poId, setPoId] = useState(String(selectedPoId ?? "")); const [po, setPo] = useState<PurchaseOrder | null>(null); const [externalDocNo, setExternalDocNo] = useState(""); const [date, setDate] = useState(""); const [total, setTotal] = useState(""); const [mediaIds, setMediaIds] = useState<number[]>([]); const [quantities, setQuantities] = useState<Record<number,string>>({}); const [prices, setPrices] = useState<Record<number,string>>({}); const [note, setNote] = useState("");
+  const [poId, setPoId] = useState(String(selectedPoId ?? "")); const [po, setPo] = useState<PurchaseOrder | null>(null); const [externalDocNo, setExternalDocNo] = useState(""); const [date, setDate] = useState(""); const [total, setTotal] = useState(""); const [totalEdited, setTotalEdited] = useState(false); const [mediaIds, setMediaIds] = useState<number[]>([]); const [quantities, setQuantities] = useState<Record<number,string>>({}); const [prices, setPrices] = useState<Record<number,string>>({}); const [note, setNote] = useState("");
+  const [poLoading, setPoLoading] = useState(false);
+  const [poLoadError, setPoLoadError] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   const [showSaveConfirm, setShowSaveConfirm] = useState(false);
@@ -53,10 +56,35 @@ export function SupplierForm({ orders, selectedPoId, onSave, sidePanel = false, 
     return () => { clearTimeout(timer); controller.abort(); };
   }, [poSearch]);
   useEffect(() => {
-    if (!poId) return;
+    if (!poId) {
+      setPo(null);
+      setPoLoading(false);
+      setPoLoadError(false);
+      return;
+    }
     const controller = new AbortController();
+    setPo(null);
+    setPoLoading(true);
+    setPoLoadError(false);
     void warehouseApi.purchaseOrder(Number(poId), controller.signal)
-      .then(setPo).catch(() => undefined);
+      .then((detail) => {
+        if (controller.signal.aborted) return;
+        setPo(detail);
+        const nextQuantities: Record<number, string> = {};
+        const nextPrices: Record<number, string> = {};
+        for (const line of detail.lines ?? []) {
+          nextQuantities[line.id] = line.quantity;
+          nextPrices[line.id] = line.unit_price;
+        }
+        setQuantities(nextQuantities);
+        setPrices(nextPrices);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setPoLoadError(true);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setPoLoading(false);
+      });
     return () => controller.abort();
   }, [poId]);
   useEffect(() => {
@@ -78,6 +106,16 @@ export function SupplierForm({ orders, selectedPoId, onSave, sidePanel = false, 
   }, [po]);
   const searchableOrders = poSearch.trim().length >= 2 ? searchResults : [];
   const availableOrders = [...new Map([...orders, ...searchableOrders, ...(po ? [po] : [])].map((item) => [item.id, item])).values()].filter((item) => !item.closed_at);
+  const calculatedTotal = po?.lines?.length
+    ? (po.lines.reduce((sumCents, line) => {
+        const quantity = Number(quantities[line.id] ?? line.quantity);
+        const unitPriceCents = Math.round(Number(prices[line.id] ?? line.unit_price) * 100);
+        const safeQuantity = Number.isFinite(quantity) ? Math.max(0, Math.trunc(quantity)) : 0;
+        const safeUnitPriceCents = Number.isFinite(unitPriceCents) ? Math.max(0, unitPriceCents) : 0;
+        return sumCents + safeQuantity * safeUnitPriceCents;
+      }, 0) / 100).toFixed(2)
+    : "";
+  const invoiceTotal = totalEdited ? total : calculatedTotal;
   const fieldClass = sidePanel ? styles.input : input;
   const hasError = (key: string) => errors.includes(key);
   const cancel = () => {
@@ -86,7 +124,7 @@ export function SupplierForm({ orders, selectedPoId, onSave, sidePanel = false, 
       poId !== String(selectedPoId ?? "") ||
       externalDocNo.trim() ||
       date ||
-      total ||
+      invoiceTotal ||
       mediaIds.length ||
       pendingFiles.length ||
       Object.keys(quantities).length ||
@@ -107,7 +145,7 @@ export function SupplierForm({ orders, selectedPoId, onSave, sidePanel = false, 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const hasEvidence = mediaIds.length > 0 || (pendingFiles.length > 0 && evidencePrepared);
-    const nextErrors = [!po && "po", !po?.lines?.length && "lines", !date && "date", sidePanel && !externalDocNo.trim() && "externalDocNo", sidePanel && !total.trim() && "total", !hasEvidence && "evidence", ...(po?.lines ?? []).flatMap((line) => (!/^\d{1,15}$/.test(String(quantities[line.id] ?? line.quantity)) || Number(quantities[line.id] ?? line.quantity) < 0) ? [`line-${line.id}-quantity`] : [])].filter((error): error is string => Boolean(error));
+    const nextErrors = [!po && "po", !po?.lines?.length && "lines", !date && "date", sidePanel && !externalDocNo.trim() && "externalDocNo", sidePanel && !invoiceTotal.trim() && "total", !hasEvidence && "evidence", ...(po?.lines ?? []).flatMap((line) => (!/^\d{1,15}$/.test(String(quantities[line.id] ?? line.quantity)) || Number(quantities[line.id] ?? line.quantity) < 0) ? [`line-${line.id}-quantity`] : [])].filter((error): error is string => Boolean(error));
     setErrors(nextErrors);
     if (nextErrors.length || !po) return;
     setUploadError("");
@@ -125,7 +163,7 @@ export function SupplierForm({ orders, selectedPoId, onSave, sidePanel = false, 
         setMediaIds(assetIds);
       }
       setShowSaveConfirm(false);
-      onSave({ purchaseOrderId: po.id, supplierId: po.supplier_id, externalDocNo: externalDocNo || null, documentDate: date, totalAmount: total || null, lines: po.lines?.map((line) => ({ purchaseOrderLineId: line.id, quantity: quantities[line.id] ?? line.quantity, unitPrice: prices[line.id] ?? line.unit_price })), mediaAssetIds: assetIds, note: note || null });
+      onSave({ purchaseOrderId: po.id, supplierId: po.supplier_id, externalDocNo: externalDocNo || null, documentDate: date, totalAmount: invoiceTotal || null, lines: po.lines?.map((line) => ({ purchaseOrderLineId: line.id, quantity: quantities[line.id] ?? line.quantity, unitPrice: prices[line.id] ?? line.unit_price })), mediaAssetIds: assetIds, note: note || null });
     } catch {
       setUploadError(isThai ? "อัปโหลดไฟล์ไม่สำเร็จ กรุณาลองยืนยันอีกครั้ง" : "File upload failed. Please confirm again to retry.");
       setShowSaveConfirm(false);
@@ -140,9 +178,12 @@ export function SupplierForm({ orders, selectedPoId, onSave, sidePanel = false, 
         <CustomDropdown
           value={poId}
           onChange={(value) => {
-            const selectedOrder = availableOrders.find((item) => String(item.id) === value) ?? null;
-            setPo(selectedOrder);
+            setPo(null);
             setPoId(value);
+            setQuantities({});
+            setPrices({});
+            setTotal("");
+            setTotalEdited(false);
             setErrors((current) => current.filter((error) => error !== "po" && error !== "lines"));
           }}
           options={availableOrders.map((item) => ({ value: String(item.id), label: item.record_no, subLabel: item.supplier_name }))}
@@ -155,6 +196,8 @@ export function SupplierForm({ orders, selectedPoId, onSave, sidePanel = false, 
           aria-invalid={hasError("po")}
         />
         {hasError("po") && <SidePanelFieldError>{isThai ? "กรุณาเลือก PO" : "Choose a purchase order."}</SidePanelFieldError>}
+        {poLoading && <div className="flex items-center py-2 text-slate-500 dark:text-zinc-400" role="status" aria-label={isThai ? "กำลังโหลดสินค้าใน PO" : "Loading PO products"}><Loader2 size={16} className="animate-spin" /></div>}
+        {poLoadError && <SidePanelFieldError>{isThai ? "โหลดสินค้าใน PO ไม่สำเร็จ กรุณาเลือก PO อีกครั้ง" : "Could not load PO products. Select the PO again."}</SidePanelFieldError>}
       </Field>
       <Field label={isThai ? "เลขเอกสารบนใบ" : "Supplier document number"}>
         <input className={`${fieldClass} ${hasError("externalDocNo") ? sidePanelInvalidFieldClassName : ""}`} value={externalDocNo} onChange={(event) => { setExternalDocNo(event.target.value); setErrors((current) => current.filter((error) => error !== "externalDocNo")); }} required={sidePanel} aria-invalid={hasError("externalDocNo")} />
@@ -166,7 +209,8 @@ export function SupplierForm({ orders, selectedPoId, onSave, sidePanel = false, 
       </Field>
       {po?.lines?.map((line) => <div key={line.id} className="space-y-2"><Field label={`${line.sku} · ${line.product_name} (PO ${line.quantity})`}><input className={`${fieldClass} ${hasError(`line-${line.id}-quantity`) ? sidePanelInvalidFieldClassName : ""}`} type="text" inputMode="numeric" pattern="[0-9]*" value={quantities[line.id] ?? line.quantity} onChange={(event) => { setQuantities({ ...quantities, [line.id]: sanitizeWholeNumberInput(event.target.value, false, String(quantities[line.id] ?? line.quantity)) }); setErrors((current) => current.filter((error) => error !== `line-${line.id}-quantity`)); }} aria-invalid={hasError(`line-${line.id}-quantity`)} /></Field>{hasError(`line-${line.id}-quantity`) && <SidePanelFieldError>{isThai ? "จำนวนสินค้าในเอกสารต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป" : "Document quantities must be nonnegative whole numbers."}</SidePanelFieldError>}<Field label={isThai ? "ราคาต่อหน่วยตามใบ" : "Unit price on document"}><input className={fieldClass} type="number" min="0" step="0.01" value={prices[line.id] ?? line.unit_price} onChange={(event) => setPrices({ ...prices, [line.id]: event.target.value })} /></Field></div>)}
       <Field label={isThai ? "ยอดรวมบนใบ" : "Total on document"}>
-        <input className={`${fieldClass} ${hasError("total") ? sidePanelInvalidFieldClassName : ""}`} type="number" min="0" step="0.01" value={total} onChange={(event) => { setTotal(event.target.value); setErrors((current) => current.filter((error) => error !== "total")); }} required={sidePanel} aria-invalid={hasError("total")} />
+        <input className={`${fieldClass} ${hasError("total") ? sidePanelInvalidFieldClassName : ""}`} type="number" min="0" step="0.01" value={invoiceTotal} onChange={(event) => { setTotal(event.target.value); setTotalEdited(true); setErrors((current) => current.filter((error) => error !== "total")); }} required={sidePanel} aria-invalid={hasError("total")} />
+        <span className="text-xs text-slate-500 dark:text-zinc-400">{isThai ? "คำนวณจากจำนวน × ราคาต่อหน่วย แก้ยอดรวมได้หากใบมีภาษีหรือส่วนลด" : "Calculated from quantity × unit price. Edit it if the invoice includes tax or discounts."}</span>
         {hasError("total") && <SidePanelFieldError>{isThai ? "กรุณาระบุยอดรวมบนใบ" : "Enter the total shown on the document."}</SidePanelFieldError>}
       </Field>
       <Field label={isThai ? "หมายเหตุ" : "Note"}><textarea className={fieldClass} value={note} onChange={(event) => setNote(event.target.value)} /></Field>
