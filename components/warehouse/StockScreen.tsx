@@ -7,7 +7,7 @@ import {
   useState,
   type FormEvent,
 } from "react";
-import { Download, Loader2, Plus, X } from "lucide-react";
+import { Loader2, Plus, X } from "lucide-react";
 import WarehousePageTemplate from "@/app/warehouse/_components/WarehousePageTemplate";
 import { Pagination } from "@/components/common";
 import DataTable, {
@@ -15,7 +15,6 @@ import DataTable, {
   type DataTableColumn,
 } from "@/components/common/DataTable";
 import Button from "@/components/common/Button";
-import SecondaryButton from "@/components/common/SecondaryButton";
 import FilterDropdown from "@/components/common/FilterDropdown";
 import CustomDropdown from "@/components/common/CustomDropdown";
 import FilterButton from "@/components/common/FilterButton";
@@ -69,9 +68,6 @@ const formatStockDate = (value: string, isThai: boolean) =>
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(value));
-
-const csvCell = (value: string | number | null | undefined) =>
-  `"${String(value ?? "").replaceAll('"', '""')}"`;
 
 export default function StockScreen({
   initialTab = "balances",
@@ -262,45 +258,6 @@ export default function StockScreen({
     setTab(next);
     setPage(1);
   };
-  const exportCurrentPage = () => {
-    if (!activeData?.items.length) return;
-    const rows = tab === "ledger"
-      ? [
-          isThai
-            ? ["วันเวลา", "ประเภท", "รหัสสินค้า", "ชื่อสินค้า", "จำนวน", "คลัง", "ผู้ดำเนินการ", "หมายเหตุ"]
-            : ["Date", "Type", "SKU", "Product", "Quantity", "Warehouse", "Operator", "Note"],
-          ...(activeData.items as StockMovement[]).map((item) => [
-            formatStockDate(item.occurred_at, isThai),
-            movementLabel(item.kind, isThai),
-            item.sku,
-            item.product_name,
-            item.quantity_delta,
-            item.warehouse_name,
-            item.operator_name,
-            item.reason,
-          ]),
-        ]
-      : [
-          isThai
-            ? ["รหัสสินค้า", "ชื่อสินค้า", "สาขา", "คลัง", "จำนวน", "หน่วย"]
-            : ["SKU", "Product", "Branch", "Warehouse", "Quantity", "Unit"],
-          ...(activeData.items as StockBalance[]).map((item) => [
-            item.sku,
-            item.product_name,
-            item.branch_name,
-            item.warehouse_name,
-            item.quantity,
-            item.unit_code,
-          ]),
-        ];
-    const csv = `\uFEFF${rows.map((row) => row.map(csvCell).join(",")).join("\r\n")}`;
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `stock-${tab}-page-${page}.csv`;
-    link.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
   return (
     <WarehousePageTemplate
       titleEn={tab === "ledger" ? (showTabs ? "Stock Movements" : "Movement Log") : "Stock Balances"}
@@ -426,13 +383,9 @@ export default function StockScreen({
           </div>
           {loading && !activeData ? (
             <div className="flex flex-wrap items-center justify-end gap-2.5 sm:ml-auto">
-              <SkeletonBox className="h-9 w-24 rounded-xl" />
               {mayManageStock && <SkeletonBox className="h-9 w-40 rounded-xl" />}
             </div>
           ) : <div className="flex flex-wrap items-center justify-end gap-2.5 sm:ml-auto">
-            <SecondaryButton onClick={exportCurrentPage} disabled={!activeData?.items.length} icon={<Download size={14} />}>
-              {isThai ? "ส่งออก" : "Export"}
-            </SecondaryButton>
             {mayManageStock && (
               <Button
                 variant="primary"

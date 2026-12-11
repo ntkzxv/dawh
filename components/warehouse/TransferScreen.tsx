@@ -5,7 +5,6 @@ import {
   ArrowDownLeft,
   ArrowLeftRight,
   ArrowUpRight,
-  Download,
   Loader2,
   Plus,
   RotateCcw,
@@ -22,7 +21,6 @@ import DataTable, {
 } from "@/components/common/DataTable";
 import FilterButton from "@/components/common/FilterButton";
 import SearchInput from "@/components/common/SearchInput";
-import SecondaryButton from "@/components/common/SecondaryButton";
 import SidePanel, {
   SidePanelAlert,
   SidePanelFieldError,
@@ -64,9 +62,6 @@ const formatDate = (value: string, isThai: boolean) =>
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(value));
-
-const csvCell = (value: string | number | null | undefined) =>
-  `"${String(value ?? "").replaceAll('"', '""')}"`;
 
 export default function TransferScreen() {
   const account = useOptionalWarehouseAccount();
@@ -225,31 +220,6 @@ export default function TransferScreen() {
     }
   };
 
-  const exportTransfers = () => {
-    if (!activeData?.items.length) return;
-    const rows = [
-      isThai
-        ? ["เลขที่เอกสาร", "คลังต้นทาง", "คลังปลายทาง", "รายการสินค้า", "สถานะ", "วันที่", "ผู้บันทึก", "เหตุผล"]
-        : ["Document", "Source", "Destination", "Product lines", "Status", "Date", "Recorded by", "Reason"],
-      ...activeData.items.map((item) => [
-        item.record_no,
-        item.source_warehouse_name,
-        item.destination_warehouse_name,
-        item.line_count,
-        item.status === "COMPLETED" ? (isThai ? "เสร็จสิ้น" : "Completed") : item.status === "IN_TRANSIT" ? (isThai ? "กำลังขนส่ง" : "In transit") : (isThai ? "กลับรายการ" : "Reversed"),
-        formatDate(item.posted_at, isThai),
-        item.operator_name,
-        item.reason,
-      ]),
-    ];
-    const csv = `\uFEFF${rows.map((row) => row.map(csvCell).join(",")).join("\r\n")}`;
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `stock-transfers-page-${page}.csv`;
-    link.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
 
   const columns: DataTableColumn<StockTransfer>[] = [
     { key: "record", header: isThai ? "เลขที่โอน" : "Transfer no.", className: "whitespace-nowrap font-mono font-semibold", render: (item) => item.record_no },
@@ -370,13 +340,9 @@ export default function TransferScreen() {
           </div>
           {loading && !activeData ? (
             <div className="flex flex-wrap items-center gap-2 sm:ml-auto sm:justify-end">
-              <SkeletonBox className="h-9 w-24 rounded-xl" />
               {canCreate && <SkeletonBox className="h-9 w-32 rounded-xl" />}
             </div>
           ) : <div className="flex flex-wrap items-center gap-2 sm:ml-auto sm:justify-end">
-            <SecondaryButton onClick={exportTransfers} disabled={!activeData?.items.length} icon={<Download size={14} />}>
-              {isThai ? "ส่งออก" : "Export"}
-            </SecondaryButton>
             {canCreate && (
               <Button variant="primary" onClick={() => { setFailure(null); setFormOpen(true); }} icon={<Plus size={14} />}>
                 {isThai ? "สร้างรายการโอน" : "New transfer"}

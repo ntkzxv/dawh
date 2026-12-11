@@ -34,13 +34,12 @@ import {
   sidePanelInvalidFieldClassName,
   Pagination,
   Button,
-  SecondaryButton,
   SearchInput,
   FilterDropdown,
   FilterButton,
   type ProductDetailItem,
 } from "@/components/common";
-import { UploadCloud, Download, Plus, MoreVertical, Loader2 } from "lucide-react";
+import { Plus, MoreVertical, Loader2 } from "lucide-react";
 
 export type InventoryRowItem = ProductDetailItem;
 
@@ -573,17 +572,9 @@ export default function ProductInventorySplitView({
             </div>
             {loading && !data ? (
               <div className="flex flex-wrap items-center justify-end gap-2.5 sm:ml-auto">
-                <SkeletonBox className="h-9 w-24 rounded-xl" />
-                <SkeletonBox className="h-9 w-24 rounded-xl" />
                 {showAddProduct && canEdit && <SkeletonBox className="h-9 w-32 rounded-xl" />}
               </div>
             ) : <div className="flex flex-wrap items-center justify-end gap-2.5 sm:ml-auto">
-              <SecondaryButton icon={<UploadCloud size={14} />}>
-                {isThai ? "ส่งออก" : "Export"}
-              </SecondaryButton>
-              <SecondaryButton icon={<Download size={14} />}>
-                {isThai ? "นำเข้า" : "Import"}
-              </SecondaryButton>
               {showAddProduct && canEdit && (
                 <Button
                   variant="primary"
