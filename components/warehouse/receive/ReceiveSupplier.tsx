@@ -20,7 +20,7 @@ export function SupplierDetails({
     <div className="mt-3 space-y-2 rounded-xl border border-slate-200 p-3 text-sm dark:border-white/10">
       {detail.lines?.map((line) => (
         <p key={line.id}>
-          {line.product_name} · {line.quantity} × {line.unit_price}
+          {line.product_name} · {Number(line.quantity)} × {line.unit_price}
         </p>
       ))}
       <EvidenceLinks media={detail.media} />
@@ -73,7 +73,7 @@ export function SupplierForm({ orders, selectedPoId, onSave, sidePanel = false, 
         const nextQuantities: Record<number, string> = {};
         const nextPrices: Record<number, string> = {};
         for (const line of detail.lines ?? []) {
-          nextQuantities[line.id] = line.quantity;
+          nextQuantities[line.id] = String(Number(line.quantity));
           nextPrices[line.id] = line.unit_price;
         }
         setQuantities(nextQuantities);
@@ -145,7 +145,7 @@ export function SupplierForm({ orders, selectedPoId, onSave, sidePanel = false, 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const hasEvidence = mediaIds.length > 0 || (pendingFiles.length > 0 && evidencePrepared);
-    const nextErrors = [!po && "po", !po?.lines?.length && "lines", !date && "date", sidePanel && !externalDocNo.trim() && "externalDocNo", sidePanel && !invoiceTotal.trim() && "total", !hasEvidence && "evidence", ...(po?.lines ?? []).flatMap((line) => (!/^\d{1,15}$/.test(String(quantities[line.id] ?? line.quantity)) || Number(quantities[line.id] ?? line.quantity) < 0) ? [`line-${line.id}-quantity`] : [])].filter((error): error is string => Boolean(error));
+    const nextErrors = [!po && "po", !po?.lines?.length && "lines", !date && "date", sidePanel && !externalDocNo.trim() && "externalDocNo", sidePanel && !invoiceTotal.trim() && "total", !hasEvidence && "evidence", ...(po?.lines ?? []).flatMap((line) => (!/^\d{1,15}$/.test(String(quantities[line.id] ?? Number(line.quantity))) || Number(quantities[line.id] ?? line.quantity) < 0) ? [`line-${line.id}-quantity`] : [])].filter((error): error is string => Boolean(error));
     setErrors(nextErrors);
     if (nextErrors.length || !po) return;
     setUploadError("");
@@ -207,7 +207,7 @@ export function SupplierForm({ orders, selectedPoId, onSave, sidePanel = false, 
         <DatePicker value={date} onChange={(value) => { setDate(value); setErrors((current) => current.filter((error) => error !== "date")); }} isThai={isThai} size="md" triggerClassName={`${sidePanel ? styles.dropdown : ""} ${hasError("date") ? sidePanelInvalidFieldClassName : ""}`} />
         {hasError("date") && <SidePanelFieldError>{isThai ? "กรุณาระบุวันที่เอกสารผู้ขาย" : "Enter the supplier document date."}</SidePanelFieldError>}
       </Field>
-      {po?.lines?.map((line) => <div key={line.id} className="space-y-2"><Field label={`${line.sku} · ${line.product_name} (PO ${line.quantity})`}><input className={`${fieldClass} ${hasError(`line-${line.id}-quantity`) ? sidePanelInvalidFieldClassName : ""}`} type="text" inputMode="numeric" pattern="[0-9]*" value={quantities[line.id] ?? line.quantity} onChange={(event) => { setQuantities({ ...quantities, [line.id]: sanitizeWholeNumberInput(event.target.value, false, String(quantities[line.id] ?? line.quantity)) }); setErrors((current) => current.filter((error) => error !== `line-${line.id}-quantity`)); }} aria-invalid={hasError(`line-${line.id}-quantity`)} /></Field>{hasError(`line-${line.id}-quantity`) && <SidePanelFieldError>{isThai ? "จำนวนสินค้าในเอกสารต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป" : "Document quantities must be nonnegative whole numbers."}</SidePanelFieldError>}<Field label={isThai ? "ราคาต่อหน่วยตามใบ" : "Unit price on document"}><input className={fieldClass} type="number" min="0" step="0.01" value={prices[line.id] ?? line.unit_price} onChange={(event) => setPrices({ ...prices, [line.id]: event.target.value })} /></Field></div>)}
+      {po?.lines?.map((line) => <div key={line.id} className="space-y-2"><Field label={`${line.sku} · ${line.product_name} (PO ${Number(line.quantity)})`}><input className={`${fieldClass} ${hasError(`line-${line.id}-quantity`) ? sidePanelInvalidFieldClassName : ""}`} type="text" inputMode="numeric" pattern="[0-9]*" value={quantities[line.id] ?? String(Number(line.quantity))} onChange={(event) => { setQuantities({ ...quantities, [line.id]: sanitizeWholeNumberInput(event.target.value, false, String(quantities[line.id] ?? Number(line.quantity))) }); setErrors((current) => current.filter((error) => error !== `line-${line.id}-quantity`)); }} aria-invalid={hasError(`line-${line.id}-quantity`)} /></Field>{hasError(`line-${line.id}-quantity`) && <SidePanelFieldError>{isThai ? "จำนวนสินค้าในเอกสารต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป" : "Document quantities must be nonnegative whole numbers."}</SidePanelFieldError>}<Field label={isThai ? "ราคาต่อหน่วยตามใบ" : "Unit price on document"}><input className={fieldClass} type="number" min="0" step="0.01" value={prices[line.id] ?? line.unit_price} onChange={(event) => setPrices({ ...prices, [line.id]: event.target.value })} /></Field></div>)}
       <Field label={isThai ? "ยอดรวมบนใบ" : "Total on document"}>
         <input className={`${fieldClass} ${hasError("total") ? sidePanelInvalidFieldClassName : ""}`} type="number" min="0" step="0.01" value={invoiceTotal} onChange={(event) => { setTotal(event.target.value); setTotalEdited(true); setErrors((current) => current.filter((error) => error !== "total")); }} required={sidePanel} aria-invalid={hasError("total")} />
         <span className="text-xs text-slate-500 dark:text-zinc-400">{isThai ? "คำนวณจากจำนวน × ราคาต่อหน่วย แก้ยอดรวมได้หากใบมีภาษีหรือส่วนลด" : "Calculated from quantity × unit price. Edit it if the invoice includes tax or discounts."}</span>
