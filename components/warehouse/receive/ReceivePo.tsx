@@ -35,34 +35,43 @@ export function PoForm({ suppliers, ceos, onSave, sidePanel = false, onCancel }:
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   const [showSaveConfirm, setShowSaveConfirm] = useState(false);
   useEffect(() => {
-    if (!supplierId) {
-      setPriceHistory({ supplierId: "", prices: {} });
-      setPriceHistoryError(false);
-      return;
-    }
     const controller = new AbortController();
-    setPriceHistoryError(false);
-    void warehouseApi
-      .purchaseOrderPriceHistory(Number(supplierId), controller.signal)
-      .then((prices) => setPriceHistory({ supplierId, prices }))
-      .catch(() => {
-        if (!controller.signal.aborted) setPriceHistoryError(true);
-      });
+    // Deferred so state updates do not run synchronously inside the effect.
+    queueMicrotask(() => {
+      if (controller.signal.aborted) return;
+      if (!supplierId) {
+        setPriceHistory({ supplierId: "", prices: {} });
+        setPriceHistoryError(false);
+        return;
+      }
+      setPriceHistoryError(false);
+      void warehouseApi
+        .purchaseOrderPriceHistory(Number(supplierId), controller.signal)
+        .then((prices) => setPriceHistory({ supplierId, prices }))
+        .catch(() => {
+          if (!controller.signal.aborted) setPriceHistoryError(true);
+        });
+    });
     return () => controller.abort();
   }, [supplierId]);
   useEffect(() => {
     if (priceHistory.supplierId !== supplierId) return;
-    setLines((current) => {
-      let changed = false;
-      const updated = current.map((line) => {
-        if (line.priceEdited || !line.productId) return line;
-        const latestPrice = priceHistory.prices[line.productId] ?? costs[line.productId] ?? "";
-        if (line.unitPrice === latestPrice) return line;
-        changed = true;
-        return { ...line, unitPrice: latestPrice };
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      setLines((current) => {
+        let changed = false;
+        const updated = current.map((line) => {
+          if (line.priceEdited || !line.productId) return line;
+          const latestPrice = priceHistory.prices[line.productId] ?? costs[line.productId] ?? "";
+          if (line.unitPrice === latestPrice) return line;
+          changed = true;
+          return { ...line, unitPrice: latestPrice };
+        });
+        return changed ? updated : current;
       });
-      return changed ? updated : current;
     });
+    return () => { active = false; };
   }, [priceHistory, supplierId, costs]);
   const cancel = () => {
     if (!onCancel) return;

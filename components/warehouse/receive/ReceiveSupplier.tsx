@@ -56,35 +56,38 @@ export function SupplierForm({ orders, selectedPoId, onSave, sidePanel = false, 
     return () => { clearTimeout(timer); controller.abort(); };
   }, [poSearch]);
   useEffect(() => {
-    if (!poId) {
-      setPo(null);
-      setPoLoading(false);
-      setPoLoadError(false);
-      return;
-    }
     const controller = new AbortController();
-    setPo(null);
-    setPoLoading(true);
-    setPoLoadError(false);
-    void warehouseApi.purchaseOrder(Number(poId), controller.signal)
-      .then((detail) => {
-        if (controller.signal.aborted) return;
-        setPo(detail);
-        const nextQuantities: Record<number, string> = {};
-        const nextPrices: Record<number, string> = {};
-        for (const line of detail.lines ?? []) {
-          nextQuantities[line.id] = String(Number(line.quantity));
-          nextPrices[line.id] = line.unit_price;
-        }
-        setQuantities(nextQuantities);
-        setPrices(nextPrices);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setPoLoadError(true);
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setPoLoading(false);
-      });
+    // Deferred so state resets do not run synchronously inside the effect.
+    queueMicrotask(() => {
+      if (controller.signal.aborted) return;
+      setPo(null);
+      if (!poId) {
+        setPoLoading(false);
+        setPoLoadError(false);
+        return;
+      }
+      setPoLoading(true);
+      setPoLoadError(false);
+      void warehouseApi.purchaseOrder(Number(poId), controller.signal)
+        .then((detail) => {
+          if (controller.signal.aborted) return;
+          setPo(detail);
+          const nextQuantities: Record<number, string> = {};
+          const nextPrices: Record<number, string> = {};
+          for (const line of detail.lines ?? []) {
+            nextQuantities[line.id] = String(Number(line.quantity));
+            nextPrices[line.id] = line.unit_price;
+          }
+          setQuantities(nextQuantities);
+          setPrices(nextPrices);
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setPoLoadError(true);
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setPoLoading(false);
+        });
+    });
     return () => controller.abort();
   }, [poId]);
   useEffect(() => {
