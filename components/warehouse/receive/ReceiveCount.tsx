@@ -346,8 +346,8 @@ export function CountForm({
           </strong>
           <p className="text-xs text-slate-500 dark:text-zinc-400">
             {isThai
-              ? `สั่ง ${Number(line.quantity)} · ยังขาดของดี ${Number(line.remaining_good_quantity)}`
-              : `Ordered ${Number(line.quantity)} · Good quantity remaining ${Number(line.remaining_good_quantity)}`}
+              ? `สั่ง ${Number(line.quantity)}`
+              : `Ordered ${Number(line.quantity)}`}
           </p>
           <div className="grid grid-cols-3 gap-2">
             {([
