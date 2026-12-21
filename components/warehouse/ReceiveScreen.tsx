@@ -631,6 +631,7 @@ export default function ReceiveScreen() {
                   columns={[
                     { key: "record_no", header: isThai ? "เลขที่ PO" : "PO number", className: "font-mono font-semibold" },
                     { key: "supplier_name", header: isThai ? "ผู้ขาย" : "Supplier", render: (item) => item.supplier_name || "—" },
+                    { key: "ordered_at", header: isThai ? "วันที่สั่ง" : "Order date", className: "tabular-nums", render: (item) => item.ordered_at?.slice(0, 10) || "—" },
                     { key: "status", header: isThai ? "สถานะ" : "Status", render: (item) => item.closed_at ? (isThai ? "ปิดแล้ว" : "Closed") : `${item.carrier_receipt_count ?? 0} ${isThai ? "ใบขนส่ง" : "delivery notes"}` },
                   ]}
                   data={activeData.purchaseOrders}
@@ -745,6 +746,7 @@ export default function ReceiveScreen() {
                     </div>
                   ) : (
                     <CarrierDetails
+                      key={carrier.id}
                       carrier={carrier}
                       branches={activeReferences?.branches ?? []}
                       onConfirm={(body) =>
