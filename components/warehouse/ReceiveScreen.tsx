@@ -770,7 +770,9 @@ export default function ReceiveScreen() {
                       { key: "carrier_receipt_no", header: isThai ? "ใบขนส่ง" : "Delivery note", className: "font-mono" },
                       { key: "warehouse", header: isThai ? "คลังปลายทาง" : "Destination warehouse", render: (item) => item.warehouse_name || "—" },
                       { key: "status", header: isThai ? "สถานะ" : "Status", render: (item) => item.posted_at ? (isThai ? "ลงสต๊อกแล้ว" : "Posted") : (isThai ? "รอลงสต๊อก" : "Awaiting stock posting") },
-                      { key: "action", header: "", align: "right", render: (item) => item.posted_at ? null : (
+                      { key: "action", header: "", align: "right", render: (item) => item.posted_at ? null : item.can_post === false ? (
+                        <span className="text-xs text-[var(--text-muted)]">{isThai ? "ลงสต๊อกไม่ได้ รับเกินจำนวนที่สั่ง" : "Cannot post: exceeds ordered quantity"}</span>
+                      ) : (
                         <Button variant="primary" onClick={() => run(() => warehouseApi.postGoodsReceipt(item.id), isThai ? "เพิ่มเฉพาะสินค้าดีเข้าสต๊อกแล้ว" : "Only good items were added to stock.")}>
                           {isThai ? "ลงสต๊อก" : "Post stock"}
                         </Button>

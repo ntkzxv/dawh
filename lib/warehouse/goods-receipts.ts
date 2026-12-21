@@ -33,7 +33,13 @@ export async function listGoodsReceipts(actor: Actor, search: URLSearchParams) {
   if (query.length > 100) throw new ValidationError({ q: "Use at most 100 characters." });
   const posted = optionalBoolean(search, "posted");
   const result = await timedPoolQuery<Record<string, unknown> & { id: number }>(`
-    SELECT gr.*,cr.record_no AS carrier_receipt_no,po.record_no AS purchase_order_no,b.name AS branch_name,w.name AS warehouse_name
+    SELECT gr.*,cr.record_no AS carrier_receipt_no,po.record_no AS purchase_order_no,b.name AS branch_name,w.name AS warehouse_name,
+      (gr.posted_at IS NULL AND NOT EXISTS (
+        SELECT 1 FROM app.goods_receipt_lines gl JOIN app.purchase_order_lines pl ON pl.id=gl.purchase_order_line_id
+        WHERE gl.goods_receipt_id=gr.id AND gl.good_quantity + COALESCE((
+          SELECT sum(o.good_quantity) FROM app.goods_receipt_lines o JOIN app.goods_receipts r ON r.id=o.goods_receipt_id
+          WHERE o.purchase_order_line_id=gl.purchase_order_line_id AND r.posted_at IS NOT NULL AND r.reversed_at IS NULL),0) > pl.quantity
+      )) AS can_post
     FROM app.goods_receipts gr JOIN app.carrier_receipts cr ON cr.id=gr.carrier_receipt_id
     JOIN app.purchase_orders po ON po.id=cr.purchase_order_id JOIN app.branches b ON b.id=gr.receiving_branch_id
     JOIN app.warehouses w ON w.id=gr.warehouse_id
@@ -78,6 +84,15 @@ export async function createGoodsReceipt(actor: Actor, body: Record<string, unkn
     if (!poMap.get(line.poLineId) && line.serialNumbers.length) throw new ValidationError({ serialNumbers: "This product does not track serials." });
     if (new Set(line.serialNumbers).size !== line.serialNumbers.length) throw new ValidationError({ serialNumbers: "Serial numbers must be unique." });
   }
+  // Same rule as posting: stock already posted + this count must not exceed the ordered quantity.
+  const exceeded = await timedPoolQuery(`
+    SELECT 1 FROM app.purchase_order_lines pl
+    WHERE pl.id=ANY($1::integer[])
+      AND COALESCE((SELECT sum(o.good_quantity) FROM app.goods_receipt_lines o JOIN app.goods_receipts r ON r.id=o.goods_receipt_id
+        WHERE o.purchase_order_line_id=pl.id AND r.posted_at IS NOT NULL AND r.reversed_at IS NULL),0)
+        + (SELECT x.good::numeric FROM unnest($1::integer[],$2::numeric[]) AS x(id,good) WHERE x.id=pl.id) > pl.quantity
+    LIMIT 1`, [lines.map((line) => line.poLineId), lines.map((line) => line.good)]);
+  if (exceeded.rowCount) throw new ApiError(409, "PO_QUANTITY_EXCEEDED", "Good quantity would exceed the ordered quantity.");
   const hasDamage = lines.some((line) => Number(line.damaged) + Number(line.wrong) > 0);
   if (hasDamage && (!Array.isArray(body.mediaAssetIds) || !body.mediaAssetIds.length)) throw new ValidationError({ mediaAssetIds: "Attach photos of damaged or wrong products." });
   const issueTitle = hasDamage ? text(body.issueTitle, "issueTitle", 200) : null;

@@ -103,6 +103,11 @@ export function CountForm({
     line.serial_tracked
       ? String(serialsForLine(line.id).length)
       : count[line.id]?.good || "0";
+  // Mirrors the server rule: only posted receipts reduce what can still be received.
+  const exceedsOrder = (line: PurchaseOrderLine) => {
+    const good = Number(goodQuantityForLine(line));
+    return good > 0 && good > Number(line.remaining_good_quantity);
+  };
   const hasDuplicateSerials = (lineId: number) => {
     const serials = serialsForLine(lineId).map((serial) => serial.toLocaleLowerCase());
     return new Set(serials).size !== serials.length;
@@ -195,6 +200,7 @@ export function CountForm({
       damaged && !mediaIds.length && !(pendingFiles.length > 0 && evidencePrepared) && "evidence",
       ...invalidQuantities,
       ...duplicateSerialErrors,
+      ...(po?.lines ?? []).filter(exceedsOrder).map((line) => `line-${line.id}-over`),
     ].filter((error): error is string => Boolean(error));
     setErrors(nextErrors);
     if (nextErrors.length || !carrier) return;
@@ -395,6 +401,13 @@ export function CountForm({
               );
             })}
           </div>
+          {exceedsOrder(line) && (
+            <SidePanelFieldError>
+              {isThai
+                ? `ของดีเกินจำนวนที่สั่ง รับได้อีกไม่เกิน ${Number(line.remaining_good_quantity)}`
+                : `Good quantity exceeds the order. At most ${Number(line.remaining_good_quantity)} more can be received.`}
+            </SidePanelFieldError>
+          )}
           {line.serial_tracked && (
             <Field
               label={isThai ? "Serial ของสินค้าดี" : "Good item serial numbers"}

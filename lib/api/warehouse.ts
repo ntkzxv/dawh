@@ -163,6 +163,7 @@ export type GoodsReceipt = {
   warehouse_name?: string;
   counted_at: string;
   posted_at: string | null;
+  can_post?: boolean;
   lines?: Array<{
     id: number;
     product_name: string;
