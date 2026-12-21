@@ -40,7 +40,7 @@ export function CarrierForm({ orders, onSave, sidePanel = false, onCancel }: { o
     if (query.length < 2) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      void warehouseApi.purchaseOrdersPage(null, controller.signal, query)
+      void warehouseApi.purchaseOrdersPage(null, controller.signal, query, false)
         .then((result) => setSearchedOrders(result.items))
         .catch(() => { if (!controller.signal.aborted) setSearchedOrders([]); });
     }, 250);

@@ -49,7 +49,7 @@ export function SupplierForm({ orders, selectedPoId, onSave, sidePanel = false, 
     if (query.length < 2) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      void warehouseApi.purchaseOrdersPage(null, controller.signal, query)
+      void warehouseApi.purchaseOrdersPage(null, controller.signal, query, false)
         .then((result) => setSearchResults(result.items))
         .catch(() => { if (!controller.signal.aborted) setSearchResults([]); });
     }, 250);

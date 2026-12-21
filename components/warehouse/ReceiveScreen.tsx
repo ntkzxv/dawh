@@ -148,7 +148,7 @@ export default function ReceiveScreen() {
       if (activeStep === "supplier") {
         const supplierId = filterValue ? Number(filterValue) : undefined;
         const [ordersPage, receiptsPage] = await Promise.all([
-          warehouseApi.purchaseOrdersPage(null, signal),
+          warehouseApi.purchaseOrdersPage(null, signal, undefined, false),
           warehouseApi.supplierReceiptsPage(null, signal, debouncedSearch, supplierId),
         ]);
         return { ...emptyData, purchaseOrders: ordersPage.items, supplierReceipts: receiptsPage.items, pages: { purchaseOrders: ordersPage.page, supplierReceipts: receiptsPage.page }, pageIndices: { purchaseOrders: 1, supplierReceipts: 1 }, cursorHistory: { purchaseOrders: [null], supplierReceipts: [null] } };
@@ -156,7 +156,7 @@ export default function ReceiveScreen() {
 
       if (activeStep === "carrier") {
         const [ordersPage, carriersPage] = await Promise.all([
-          warehouseApi.purchaseOrdersPage(null, signal),
+          warehouseApi.purchaseOrdersPage(null, signal, undefined, false),
           warehouseApi.carrierReceiptsPage(
             null,
             signal,
