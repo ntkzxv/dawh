@@ -229,7 +229,7 @@ export async function listCatalog(
     if (query.length > 100)
       throw new ValidationError({ q: "Use at most 100 characters." });
     const result = await timedPoolQuery(
-      `SELECT id,sku,name,unit_id,serial_tracked,active FROM app.products
+      `SELECT id,sku,name,unit_id,serial_tracked,active${actor.role === "EMPLOYEE" ? "" : ",cost::text AS cost"} FROM app.products
       WHERE active AND ($1::text='' OR sku ILIKE '%'||$1||'%' OR name ILIKE '%'||$1||'%')
       ORDER BY sku,id LIMIT 50`,
       [query],

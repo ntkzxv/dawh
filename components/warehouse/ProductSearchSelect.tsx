@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { warehouseApi } from "@/lib/api/warehouse";
+import { warehouseApi, type CatalogItem } from "@/lib/api/warehouse";
 import CustomDropdown from "@/components/common/CustomDropdown";
 import { Loader2 } from "lucide-react";
 import { Field, input, useRemote } from "./Ui";
@@ -15,6 +15,7 @@ export function ProductSearchSelect({
   invalid = false,
   dropdownTriggerClassName,
   initialLabel,
+  onItemSelect,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -24,6 +25,7 @@ export function ProductSearchSelect({
   invalid?: boolean;
   dropdownTriggerClassName?: string;
   initialLabel?: string;
+  onItemSelect?: (item: CatalogItem | undefined) => void;
 }) {
   const [typed, setTyped] = useState("");
   const [activated, setActivated] = useState(false);
@@ -61,6 +63,7 @@ export function ProductSearchSelect({
             value={value}
             onChange={(nextValue) => {
               onChange(nextValue);
+              onItemSelect?.(items?.find((item) => String(item.id) === nextValue));
               setSelectedLabel(productOptions.find((item) => item.value === nextValue)?.label ?? "");
             }}
             options={productOptions}
@@ -94,6 +97,7 @@ export function ProductSearchSelect({
               onFocus={() => setActivated(true)}
               onChange={(event) => {
                 onChange(event.target.value);
+                onItemSelect?.(items?.find((item) => String(item.id) === event.target.value));
                 setSelectedLabel(
                   event.target.selectedOptions[0]?.textContent ?? "",
                 );

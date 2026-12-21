@@ -172,9 +172,15 @@ describe("catalog lookups and warehouse filters", () => {
 
   it("preserves the existing active product lookup", async () => {
     await listCatalog(actor, "products", new URLSearchParams("lookup=1&q=SKU"));
-    expect(query.mock.calls[0][0]).toContain("SELECT id,sku,name,unit_id,serial_tracked,active FROM app.products");
+    expect(query.mock.calls[0][0]).toContain("SELECT id,sku,name,unit_id,serial_tracked,active,cost::text AS cost FROM app.products");
     expect(query.mock.calls[0][0]).toContain("WHERE active AND");
     expect(query.mock.calls[0][1]).toEqual(["SKU"]);
+  });
+
+  it("hides product cost from Employee product lookup", async () => {
+    await listCatalog({ ...actor, role: "EMPLOYEE" as const }, "products", new URLSearchParams("lookup=1&q=SKU"));
+    expect(query.mock.calls[0][0]).toContain("SELECT id,sku,name,unit_id,serial_tracked,active FROM app.products");
+    expect(query.mock.calls[0][0]).not.toContain("cost");
   });
 
   it("keeps Employee catalog permissions and scoped branch lookup", async () => {
