@@ -27,7 +27,7 @@ export function CarrierForm({ orders, onSave, sidePanel = false, onCancel }: { o
   const [date, setDate] = useState("");
   const [note, setNote] = useState("");
   const [mediaIds, setMediaIds] = useState<number[]>([]);
-  const [lines, setLines] = useState<Array<{ productId: string; quantity: string }>>([]);
+  const [lines, setLines] = useState<Array<{ productId: string; quantity: string; label?: string }>>([]);
   const [errors, setErrors] = useState<string[]>([]);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   const [showSaveConfirm, setShowSaveConfirm] = useState(false);
@@ -46,6 +46,20 @@ export function CarrierForm({ orders, onSave, sidePanel = false, onCancel }: { o
     }, 250);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [code]);
+  const matchedPoId = [...orders, ...searchedOrders].find((item) => item.record_no.toUpperCase() === code.trim().toUpperCase())?.id;
+  useEffect(() => {
+    if (!matchedPoId) return;
+    const controller = new AbortController();
+    void warehouseApi.purchaseOrder(matchedPoId, controller.signal)
+      .then((detail) => {
+        if (controller.signal.aborted) return;
+        // shortcut: replaces any lines already typed when the PO code changes, ask before overwrite if this annoys users
+        setLines((detail.lines ?? []).map((line) => ({ productId: String(line.product_id), quantity: String(Number(line.quantity)), label: `${line.sku} · ${line.product_name}` })));
+        setErrors((current) => current.filter((error) => !error.startsWith("line-")));
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [matchedPoId]);
   const hasError = (key: string) => errors.includes(key);
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -141,7 +155,7 @@ export function CarrierForm({ orders, onSave, sidePanel = false, onCancel }: { o
     {lines.map((line, index) => (
       <div key={index} className="grid grid-cols-[minmax(0,1fr)_84px_28px] items-start gap-2">
         <div>
-          <ProductSearchSelect isThai={isThai} label={isThai ? "สินค้าบนใบ" : "Listed product"} value={line.productId} onChange={(value) => { setLines((current) => current.map((item, i) => i === index ? { ...item, productId: value } : item)); setErrors((current) => current.filter((error) => error !== `line-${index}-product`)); }} useCommonDropdown={sidePanel} invalid={hasError(`line-${index}-product`)} dropdownTriggerClassName={`${styles.dropdown} ${hasError(`line-${index}-product`) ? sidePanelInvalidFieldClassName : ""}`} />
+          <ProductSearchSelect isThai={isThai} label={isThai ? "สินค้าบนใบ" : "Listed product"} initialLabel={line.label} value={line.productId} onChange={(value) => { setLines((current) => current.map((item, i) => i === index ? { ...item, productId: value } : item)); setErrors((current) => current.filter((error) => error !== `line-${index}-product`)); }} useCommonDropdown={sidePanel} invalid={hasError(`line-${index}-product`)} dropdownTriggerClassName={`${styles.dropdown} ${hasError(`line-${index}-product`) ? sidePanelInvalidFieldClassName : ""}`} />
           {hasError(`line-${index}-product`) && <SidePanelFieldError>{isThai ? "กรุณาเลือกสินค้า" : "Choose a product."}</SidePanelFieldError>}
         </div>
         <div>
