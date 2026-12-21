@@ -128,7 +128,7 @@ export async function getPurchaseOrder(actor: Actor, poId: number, view: "full" 
       COALESCE((SELECT sum(gl.damaged_quantity) FROM app.goods_receipt_lines gl WHERE gl.purchase_order_line_id=l.id),0) AS damaged_quantity,
       COALESCE((SELECT sum(gl.wrong_quantity) FROM app.goods_receipt_lines gl WHERE gl.purchase_order_line_id=l.id),0) AS wrong_quantity,
       COALESCE((SELECT sum(gl.good_quantity) FROM app.goods_receipt_lines gl JOIN app.goods_receipts gr ON gr.id=gl.goods_receipt_id WHERE gl.purchase_order_line_id=l.id AND gr.posted_at IS NOT NULL AND gr.reversed_at IS NULL),0) AS posted_good_quantity,
-      l.quantity-COALESCE((SELECT sum(gl.good_quantity) FROM app.goods_receipt_lines gl JOIN app.goods_receipts gr ON gr.id=gl.goods_receipt_id WHERE gl.purchase_order_line_id=l.id AND gr.reversed_at IS NULL),0) AS remaining_good_quantity
+      l.quantity-COALESCE((SELECT sum(gl.good_quantity) FROM app.goods_receipt_lines gl JOIN app.goods_receipts gr ON gr.id=gl.goods_receipt_id WHERE gl.purchase_order_line_id=l.id AND gr.posted_at IS NOT NULL AND gr.reversed_at IS NULL),0) AS remaining_good_quantity
       FROM app.purchase_order_lines l JOIN app.products p ON p.id=l.product_id JOIN app.units u ON u.id=p.unit_id WHERE l.purchase_order_id=$1 ORDER BY l.id`,
         [poId],
       ),

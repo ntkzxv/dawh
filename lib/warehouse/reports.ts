@@ -36,7 +36,7 @@ export async function outstandingReport(actor: Actor, search: URLSearchParams) {
     pl.id AS purchase_order_line_id,p.sku,p.name AS product_name,pl.quantity AS ordered_quantity,
     COALESCE((SELECT sum(gl.good_quantity) FROM app.goods_receipt_lines gl JOIN app.goods_receipts gr ON gr.id=gl.goods_receipt_id WHERE gl.purchase_order_line_id=pl.id AND gr.reversed_at IS NULL),0) AS counted_good_quantity,
     COALESCE((SELECT sum(gl.good_quantity) FROM app.goods_receipt_lines gl JOIN app.goods_receipts gr ON gr.id=gl.goods_receipt_id WHERE gl.purchase_order_line_id=pl.id AND gr.posted_at IS NOT NULL AND gr.reversed_at IS NULL),0) AS posted_good_quantity,
-    pl.quantity-COALESCE((SELECT sum(gl.good_quantity) FROM app.goods_receipt_lines gl JOIN app.goods_receipts gr ON gr.id=gl.goods_receipt_id WHERE gl.purchase_order_line_id=pl.id AND gr.reversed_at IS NULL),0) AS remaining_good_quantity
+    pl.quantity-COALESCE((SELECT sum(gl.good_quantity) FROM app.goods_receipt_lines gl JOIN app.goods_receipts gr ON gr.id=gl.goods_receipt_id WHERE gl.purchase_order_line_id=pl.id AND gr.posted_at IS NOT NULL AND gr.reversed_at IS NULL),0) AS remaining_good_quantity
     FROM app.purchase_order_lines pl JOIN app.purchase_orders po ON po.id=pl.purchase_order_id
     JOIN app.suppliers s ON s.id=po.supplier_id JOIN app.products p ON p.id=pl.product_id
     WHERE po.closed_at IS NULL
